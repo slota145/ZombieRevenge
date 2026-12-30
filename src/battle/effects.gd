@@ -14,6 +14,9 @@ var _snow := CPUParticles3D.new()
 var _aim := MeshInstance3D.new()
 var _arrows: Array[Node3D] = []
 var _traps: Array[Node3D] = []
+## Where a heavy blow will land.
+var _spot := MeshInstance3D.new()
+var _spot_edge := MeshInstance3D.new()
 var _reach := MeshInstance3D.new()
 
 
@@ -78,7 +81,15 @@ func _ready() -> void:
 			MenuFigures.part(trap, Vector3.ZERO, jaw, solid)
 		MenuFigures.part(trap, Vector3.ZERO, [[Vector3(0, 0.05, 0), Vector3(0.22, 0.06, 0.22), Color("#b3402f")]], solid)
 		_traps.append(trap)
-	for node: MeshInstance3D in [_aim, _trail, _wave, _ring, _reach]:
+	var plate := CylinderMesh.new()
+	plate.top_radius = 1.0
+	plate.bottom_radius = 1.0
+	plate.height = 0.02
+	_spot.mesh = plate
+	_spot.material_override = _light(Color(1.0, 0.25, 0.15, 0.3))
+	_spot_edge.mesh = _ring.mesh
+	_spot_edge.material_override = _light(Color(1.0, 0.35, 0.2, 0.85))
+	for node: MeshInstance3D in [_spot, _spot_edge, _aim, _trail, _wave, _ring, _reach]:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.visible = false
 		add_child(node)
@@ -156,8 +167,23 @@ func show_frost(horde: Horde, frost: float) -> void:
 		_snow.emission_box_extents = Vector3(wide, 0.9, wide)
 
 
+func show_boss(boss: Boss) -> void:
+	_spot.visible = boss.wide > 0.0
+	_spot_edge.visible = _spot.visible
+	if _spot.visible:
+		_spot.position = Vector3(boss.spot.x, 0.09, boss.spot.y)
+		_spot.scale = Vector3(boss.wide, 1.0, boss.wide)
+		_spot_edge.position = _spot.position
+		_spot_edge.scale = Vector3(boss.wide, 0.3, boss.wide)
+	if boss is Huntsman:
+		_show_huntsman(boss as Huntsman)
+	else:
+		for node: Node3D in _arrows + _traps:
+			node.visible = false
+
+
 ## Arrows, traps, and the line on the ground where the Huntsman aims.
-func show_huntsman(h: Huntsman) -> void:
+func _show_huntsman(h: Huntsman) -> void:
 	for i: int in _arrows.size():
 		_arrows[i].visible = i < h.arrows.size()
 		if i < h.arrows.size():

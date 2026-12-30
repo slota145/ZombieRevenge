@@ -15,6 +15,11 @@ func _run() -> void:
 	Crypt.file = "user://shot_crypt.cfg"
 	Crypt.prepare()
 	Crypt.levels[Crypt.Id.OLD_BONES] = 1
+	Crypt.start = Field.Place.WOOD
+	if OS.has_environment("FARMS"):
+		await _farms(out)
+		quit()
+		return
 	change_scene_to_file("res://scenes/battle.tscn")
 	await _frames(4)
 	scene = current_scene
@@ -108,6 +113,59 @@ func _run() -> void:
 
 func _go(to: Vector2) -> void:
 	b.lord.position = Vector3(to.x, 0, to.y)
+
+
+## The farms: tools/screenshot.sh with FARMS=1.
+func _farms(out: String) -> void:
+	Crypt.start = Field.Place.FARMS
+	Crypt.levels[Crypt.Id.ZBYSZEK] = 1
+	change_scene_to_file("res://scenes/battle.tscn")
+	await _frames(4)
+	scene = current_scene
+	b = scene.battle
+	for i: int in 2:
+		await create_timer(0.6).timeout
+		scene._upgrades.chosen.emit(b.offer[0])
+	b._choices = Upgrades.STEPS.size()
+	b.lord.safe = 1e6
+	b.more_room = 60
+	await _frames(3)
+	_save(out, "farm_start")
+	for i: int in 25:
+		b.horde.raise(Vector3(b.lord.position.x - 3 + i % 6, 0, 66 - i / 6), PI, i / 25.0, 1 if i % 4 == 0 else 0)
+	scene.set_process(false)
+	for t: Array in b.field.things:
+		if t[0] == &"mill" or t[0] == &"bell":
+			_go(Vector2(float(t[1]) - 2.0, float(t[2]) + 5.0))
+			_skip(2.0)
+			await _look(0.3, 14.0)
+			_save(out, "farm_%s" % t[0])
+	for r: Rect2 in b.field.beds:
+		_go(r.get_center() + Vector2(0, 4))
+		await _look(0.0, 14.0)
+		_save(out, "farm_beds")
+	_go(b.field.lair + Vector2(-3.0, 6.0))
+	_skip(4.0)
+	await _look(0.0, 12.0)
+	_save(out, "farm_paladin")
+	b.boss.struck(false)
+	for i: int in 400:
+		b.advance(1.0 / 60.0)
+		if (b.boss as Paladin)._slams and b.boss.wide > 0.0 and (b.boss as Paladin)._left < 0.5:
+			break
+	scene._process(0.001)
+	await _look(0.4, 10.0)
+	_save(out, "farm_slam")
+	b.people.hurt(b.boss.me, 1e6, 0.0, 0.0, 0.0)
+	b.people.hurt(b.boss.me, 1e6, 0.0, 0.0, 0.0)
+	scene._place.show_gate(b.field.gate)
+	_go(b.field.gate + Vector2(0, 7))
+	await _look(0.0, 10.0)
+	_save(out, "farm_gate")
+	scene.set_process(true)
+	await create_timer(2.5).timeout
+	await _frames(3)
+	_save(out, "farm_end")
 
 
 ## Lets the time run without drawing.

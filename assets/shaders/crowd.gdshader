@@ -24,7 +24,7 @@ uniform vec4 raise_at = vec4(0.0);
 uniform vec3 skins[4] : source_color;
 uniform vec3 shirts[5] : source_color;
 uniform vec3 trousers[3] : source_color;
-uniform vec3 fixed_colors[14] : source_color; // from CrowdView.Tint.BONE on
+uniform vec3 fixed_colors[16] : source_color; // from CrowdView.Tint.BONE on
 
 varying flat vec3 paint;
 varying flat vec3 shine;
@@ -57,6 +57,7 @@ void vertex() {
 	bool beheaded = !living && COLOR.a > 1.5;
 	int mood = living ? int(COLOR.a * 0.5) : 0; // 1 cold, 2 frozen, 3 scared
 	bool hunts = living && kind == 2;
+	bool holy = living && kind == 3; // the Paladin
 	bool hit = COLOR.g > 1.5;
 	float gait = hit ? COLOR.g - 2.0 : COLOR.g;
 	int act = int(COLOR.b);
@@ -113,6 +114,9 @@ void vertex() {
 				shift.z = side > 0.0 ? 0.0 : -0.3 * smoothstep(0.1, 0.6, done);
 			} else if (hunts && act == STRIKE) {
 				turn = around_x(-1.6 * blow);
+			} else if (holy) { // the shield in front; the hammer goes up and comes down
+				turn = side > 0.0 ? around_x(-0.5 - (act == AIM ? 0.3 * done : 0.0))
+					: around_x(act == AIM ? -2.7 * smoothstep(0.0, 0.5, done) : act == STRIKE ? mix(-2.7, -0.75, smoothstep(0.3, 0.55, done)) : -0.35 - swing * 0.2);
 			} else if (kind == 1) { // a guard holds his spear in front of him
 				turn = bone == 3 ? around_x(-0.15 * blow) : around_x(-0.7);
 				shift.z = bone == 3 ? (done < 0.35 && act == STRIKE ? -0.35 * done / 0.35 : blow * 0.75) : 0.0;
@@ -132,12 +136,15 @@ void vertex() {
 	// what this one does not have: a pot (only Zbyszek), a helmet and the like (only guards), hair, a hat, a lost hand
 	bool guard = kind == 1;
 	bool pot = kind == 2 && !living;
-	bool hat = living && !guard && !hunts && some(look, 4.0) > 0.55;
+	bool hat = living && !guard && !hunts && !holy && some(look, 4.0) > 0.55;
 	if ((tint == 14 && !pot) || (tint >= 15 && tint <= 18 && !guard) || (tint == 19 && !hat)
-			|| (tint == 13 && (pot || guard || hat || hunts || some(look, 4.0) < 0.15)) || (!living && bone == 3 && some(look, 5.0) < 0.12)) {
+			|| (tint == 13 && (pot || guard || hat || hunts || holy || some(look, 4.0) < 0.15)) || (!living && bone == 3 && some(look, 5.0) < 0.12)) {
 		p = joint;
 	}
 	if (tint == 22 ? !bony : bony && (tint == 2 || tint == 9 || tint == 13)) {
+		p = joint;
+	}
+	if ((tint == 23 || tint == 24) && !holy) {
 		p = joint;
 	}
 	if (((tint == 20 || tint == 21) && !hunts) || (beheaded && bone == 1)) {
@@ -150,7 +157,7 @@ void vertex() {
 	n = body * n;
 	p.y += abs(cos(beat)) * 0.05 * gait + 0.25 * lying + 0.16 * down;
 	p.z += 0.8 * down; // it falls where it stood
-	p *= hunts ? 1.3 : mix(0.92, 1.1, some(look, 6.0));
+	p *= holy ? 1.5 : hunts ? 1.3 : mix(0.92, 1.1, some(look, 6.0));
 	p.x += (mood == 3 ? 0.025 : mood == 1 ? 0.012 : 0.0) * sin(now * 42.0 + look * 20.0);
 	mat3 yaw = around_y(fract(COLOR.a) * TAU + INSTANCE_CUSTOM.w * back);
 	VERTEX = yaw * p + INSTANCE_CUSTOM.xyz * back;
@@ -167,7 +174,7 @@ void vertex() {
 	} else if (tint < 6) {
 		paint = trousers[int(some(look, 9.0) * 2.99)];
 	} else {
-		paint = fixed_colors[clamp(tint - 9, 0, 13)];
+		paint = fixed_colors[clamp(tint - 9, 0, 15)];
 	}
 	shine = vec3(0.0);
 	if (bony && tint == 10 && bone == 1 && VERTEX.y > 1.42) {
@@ -181,7 +188,7 @@ void vertex() {
 		shine = vec3(0.75);
 	} else if (act == RISE) {
 		shine = SOUL * 0.7 * (1.0 - done);
-	} else if (act == DEAD && living && !hunts) {
+	} else if (act == DEAD && living && !hunts && !holy) {
 		float far = distance(MODEL_MATRIX[3].xz, raise_at.xz);
 		if (far < raise_at.w) {
 			shine = SOUL * (0.28 + 0.2 * sin(now * 5.0));

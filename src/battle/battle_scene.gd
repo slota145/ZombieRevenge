@@ -1,5 +1,5 @@
 extends Node3D
-## Stage P3: a small run. Shows Battle, gives it the wishes of the player, and tells the player what to do next.
+## One place of a run. Shows Battle, gives it the wishes of the player, and tells the player what to do next.
 
 const SOUNDS: Dictionary[StringName, AudioStream] = {
 	&"swing": preload("res://assets/sounds/swing.ogg"), &"hit": preload("res://assets/sounds/hit.ogg"), &"scream": preload("res://assets/sounds/scream.ogg"),
@@ -10,10 +10,16 @@ const SOUNDS: Dictionary[StringName, AudioStream] = {
 	&"boom": preload("res://assets/sounds/boom.ogg"), &"pop": preload("res://assets/sounds/pop.ogg"), &"chest": preload("res://assets/sounds/chest.ogg"),
 	&"huntsman": preload("res://assets/sounds/alarm.ogg"), &"patrol": preload("res://assets/sounds/alarm.ogg"), &"kick": preload("res://assets/sounds/hit.ogg"),
 	&"freeze": preload("res://assets/sounds/freeze.ogg"), &"gasp": preload("res://assets/sounds/gasp.ogg"), &"alone": preload("res://assets/sounds/groan.ogg"),
+	&"paladin": preload("res://assets/sounds/alarm.ogg"), &"duel": preload("res://assets/sounds/lord_hurt.ogg"), &"prayer": preload("res://assets/sounds/whistle.ogg"), &"stuck": preload("res://assets/sounds/trap.ogg"),
+	&"bell": preload("res://assets/sounds/bell.ogg"), &"clang": preload("res://assets/sounds/clang.ogg"), &"broken": preload("res://assets/sounds/bell.ogg"), &"slam": preload("res://assets/sounds/slam.ogg"),
+	&"gate": preload("res://assets/sounds/raise.ogg"), &"zbyszek": preload("res://assets/sounds/groan.ogg"),
 	&"grave": preload("res://assets/sounds/skeleton.ogg"),
 	&"second": preload("res://assets/sounds/bones.ogg"), &"risen": preload("res://assets/sounds/raise.ogg"),
 }
 const MUSIC := preload("res://assets/sounds/menu_music.ogg")
+
+## The next place, made by the scene of the one before it.
+static var coming: Battle
 
 var battle: Battle
 var stick := TouchStick.new()
@@ -33,6 +39,11 @@ var _effects := Effects.new()
 ## To the nearest of the living, and to the Huntsman.
 var _arrow := Node3D.new()
 var _red_arrow := Node3D.new()
+## To the open gate.
+var _green_arrow := Node3D.new()
+var _crossing := false
+var _arrived := 0.0
+var _boss_name := UiStyle.label("", 26)
 var _upgrades: UpgradePanel
 var _pause: MenuPanel
 var _alarm := ProgressBar.new()
@@ -60,17 +71,21 @@ func _ready() -> void:
 	SoundSettings.prepare()
 	DisplayServer.screen_set_keep_on(true)
 	Crypt.prepare()
-	battle = Battle.new(randi() % 1000000, Crypt.levels)
+	battle = coming if coming else Battle.new(randi() % 1000000, Crypt.levels, Crypt.start, Crypt.rank)
+	coming = null
+	_arrived = battle.seconds
+	_banked = battle.people.souls
+	_health_before = battle.lord.health
 	_place = FieldView.new()
 	add_child(_place)
 	_place.show_field(battle.field, battle.old_bones)
 	add_child(_undead)
 	add_child(_living)
-	_undead.show_crowd(battle.horde, 260)
+	_undead.show_crowd(battle.horde, 300)
 	_living.show_crowd(battle.people, 260)
 	add_child(_lord)
 	add_child(_effects)
-	for a: Array in [[_arrow, Color("#ffb35c"), 0.85], [_red_arrow, Color("#ff5340"), 1.3]]:
+	for a: Array in [[_arrow, Color("#ffb35c"), 0.85], [_red_arrow, Color("#ff5340"), 1.3], [_green_arrow, MenuFigures.SOUL, 1.3]]:
 		var part := MenuFigures.part(a[0], Vector3(0, 0.15, 0), [[Vector3(0, 0, 3.3), Vector3(0.24, 0.06, 0.9), Color.WHITE], [Vector3(0, 0, 3.85), Vector3(0.9, 0.06, 0.25), Color.WHITE],
 			[Vector3(0, 0, 4.1), Vector3(0.56, 0.06, 0.25), Color.WHITE], [Vector3(0, 0, 4.33), Vector3(0.22, 0.06, 0.2), Color.WHITE]], MenuFigures.glowing(a[1], 0.6))
 		part.scale = Vector3(a[2], 1.0, a[2])
@@ -123,16 +138,16 @@ func _build_ui() -> void:
 	corner.add_child(_alarm_text)
 	_boss.add_theme_constant_override("separation", 0)
 	_boss.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var name_of_boss := UiStyle.label("Łowczy", 26)
-	name_of_boss.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_boss.add_child(name_of_boss)
+	_boss_name.text = battle.boss.title()
+	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss.add_child(_boss_name)
 	_bar(_boss_health, Vector2(460, 22), 1.0, Color("#b8402f"))
 	_boss.add_child(_boss_health)
 	_boss.visible = false
 	_ui.add_child(_boss)
 	_boss.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_boss.offset_top = 10.0
-	for l: Label in [_army, _left, hint, _alarm_text, name_of_boss]:
+	for l: Label in [_army, _left, hint, _alarm_text, _boss_name]:
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 		l.add_theme_constant_override("outline_size", 7)
 	corner.add_child(_army)
@@ -195,6 +210,8 @@ func _controls(on: bool) -> void:
 
 ## Also the back button of the phone: a run must not end by one wrong touch.
 func pause() -> void:
+	if _crossing:
+		return
 	if end:
 		go_back()
 		return
@@ -265,7 +282,7 @@ func give_order() -> void:
 
 
 func _process(delta: float) -> void:
-	if end or _pause:
+	if end or _pause or _crossing:
 		return
 	_time += delta
 	var step := minf(delta, 0.1)
@@ -281,6 +298,8 @@ func _process(delta: float) -> void:
 	_look(delta)
 	_said -= delta
 	_news -= delta
+	if battle.crossed and not _crossing:
+		_cross()
 	if _said <= 0.0:
 		_said = 0.1
 		_say()
@@ -290,10 +309,32 @@ func _process(delta: float) -> void:
 			_show_end()
 
 
-## At the lord, a little ahead; in the fight with the Huntsman at both of them.
+## Through the gate, with the whole army, to the next place.
+func _cross() -> void:
+	_crossing = true
+	_bank()
+	coming = battle.next(randi() % 1000000)
+	_controls(false)
+	var dark := ColorRect.new()
+	dark.color = Color(0.02, 0.05, 0.04, 0.0)
+	_ui.add_child(dark)
+	dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var name_of_place := UiStyle.label(Field.NAMES[coming.field.place], 60)
+	name_of_place.add_theme_font_override("font", UiStyle.TITLE_FONT)
+	dark.add_child(name_of_place)
+	name_of_place.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	name_of_place.modulate.a = 0.0
+	var t := create_tween()
+	t.tween_property(dark, "color:a", 1.0, 0.5)
+	t.tween_property(name_of_place, "modulate:a", 1.0, 0.3)
+	t.tween_interval(0.5)
+	t.tween_callback(get_tree().reload_current_scene)
+
+
+## At the lord, a little ahead; in the fight with the boss at both of them.
 func _look(delta: float) -> void:
 	var at := battle.lord.position + Vector3(0, 1.0, 0)
-	var h := battle.huntsman
+	var h := battle.boss
 	var to := Vector3(battle.people.x[h.me], 0, battle.people.z[h.me]) - battle.lord.position
 	to.y = 0.0
 	if h.awake and h.alive() and to.length() < 28.0:
@@ -317,11 +358,12 @@ func _show_lord(delta: float) -> void:
 	_lord.flash = l.flash
 	var down := l.health <= 0.0 and (battle.rising <= 0.0 or battle.rising > 0.6)
 	_lord.show_fall(clampf(_lord.fallen + delta * (1.3 if down else -2.0), 0.0, 1.0))
-	_effects.show_huntsman(battle.huntsman)
+	_effects.show_boss(battle.boss)
 	_effects.show_frost(battle.horde, battle.people.frost)
 	_alarm.value = battle.alarm
-	_boss.visible = battle.huntsman.awake
-	_boss_health.value = battle.huntsman.health()
+	_boss.visible = battle.boss.awake and battle.boss.alive()
+	_boss_health.value = battle.boss.health()
+	_boss_health.modulate = Color.WHITE if battle.boss.open() else Color(0.55, 0.65, 0.9)  # behind his shield
 	hint.offset_top = 78.0 if _boss.visible else 20.0
 	if l.health < _health_before - 0.01:
 		_sound(&"lord_hurt")
@@ -343,14 +385,18 @@ func _show_lord(delta: float) -> void:
 	_arrow.visible = false
 	if who >= 0:
 		var to := Vector2(battle.people.x[who] - l.position.x, battle.people.z[who] - l.position.z)
-		_arrow.visible = to.length() > 11.0
+		_arrow.visible = to.length() > 11.0 and not battle.gate_open
 		_arrow.position = l.position
 		_arrow.rotation.y = atan2(to.x, to.y)
-	var h := battle.huntsman
+	var h := battle.boss
 	var lair := Vector2(battle.people.x[h.me] - l.position.x, battle.people.z[h.me] - l.position.z)
 	_red_arrow.visible = h.alive() and lair.length() > 12.0 and battle.people.fallen > 0
 	_red_arrow.position = l.position
 	_red_arrow.rotation.y = atan2(lair.x, lair.y)
+	var gate := battle.field.gate - Vector2(l.position.x, l.position.z)
+	_green_arrow.visible = battle.gate_open and gate.length() > 6.0
+	_green_arrow.position = l.position
+	_green_arrow.rotation.y = atan2(gate.x, gate.y)
 
 
 func _show_events() -> void:
@@ -393,6 +439,37 @@ func _show_events() -> void:
 			&"huntsman":
 				_tell("Łowczy! Uskakuj z czerwonej linii i uważaj na sidła. Zapędź go w róg, w końcu się zasapie.")
 				_news = 6.0
+			&"paladin":
+				_tell("Paladyn! Za tarczą horda prawie nic mu nie zrobi. Uderz go osobiście, a honor każe mu walczyć z Tobą.")
+				_news = 7.0
+			&"duel":
+				_tell("Pojedynek! Opuścił tarczę. Uskakuj z czerwonego koła!")
+			&"stuck":
+				_effects.bits(at, Color("#8a7a5c"), 14, 5.0)
+				_tell("Młot utknął w ziemi! Teraz cała horda na niego!")
+			&"slam":
+				_effects.bits(at, Color("#8a7a5c"), 14, 6.0)
+			&"prayer":
+				_tell("Paladyn woła braci i bierze większy zamach!")
+			&"clang":
+				_effects.bits(at, Color("#ffe08a"), 5, 4.0)
+			&"bell":
+				_place.ring_bell(Vector2(at.x, at.z))
+				if not battle.boss.awake:  # then there are more important things to say
+					_tell("Dzwon! Alarm skacze w górę. Dopadnij dzwonnika albo rozwal dzwon kosturem.")
+			&"broken":
+				_place.break_bell(Vector2(at.x, at.z))
+				_effects.bits(at, Color("#dcae48"), 14, 5.0)
+				_tell("Dzwon rozwalony. Błoga cisza.")
+			&"gate":
+				_place.show_gate(battle.field.gate)
+				Crypt.conquer(battle.field.place)
+				_effects.ring(at, 5.0)
+				_tell("%s pokonany! Alarm ucichł. Pozbieraj trupy i idź do zielonej bramy." % battle.boss.title())
+				_news = 7.0
+			&"zbyszek":
+				_tell("Zbyszek padł! Wróci do trumny i będzie się dąsał.")
+				_news = 5.0
 			&"patrol":
 				_tell("Alarm rośnie: idzie po Ciebie patrol!")
 			&"chest":
@@ -445,27 +522,36 @@ func _say() -> void:
 	_alarm_text.text = "Alarm" if battle.alarm < 100.0 else "Alarm: cała okolica Cię szuka!"
 	if _news > 0.0:
 		return
+	var together := " i Zbyszek" if battle.horde.zbyszek() != Crowd.NOBODY else ""
 	if battle.over():
 		hint.text = ""
+	elif battle.gate_open:
+		hint.text = "Zielona strzałka prowadzi do bramy."
 	elif battle.people.fallen == 0:
-		hint.text = "Na razie armia to Ty. Idź za strzałką i dopadnij pierwszego chłopa."
+		hint.text = "Na razie armia to Ty%s. Idź za strzałką i dopadnij pierwszego chłopa." % together
 	elif battle.raised == 0:
 		hint.text = "Twój pierwszy rekrut! Stań przy nim i użyj WSTAŃ!"
 	elif battle.most < 6:
 		hint.text = "Szukaj samotnych chłopów. Strażników z włóczniami lepiej na razie omijać."
 	elif battle.most < 11:
 		hint.text = "ATAK! wyśle hordę na żywych, a DO MNIE! zawoła ją z powrotem."
-	elif not battle.huntsman.awake and battle.most < 20:
-		hint.text = "Czerwona strzałka prowadzi do Łowczego. Zbierz większą hordę, zajrzyj po skrzynie i ruszaj."
+	elif battle.field.place == Field.Place.FARMS and battle.seconds < _arrived + 9.0:
+		hint.text = "Farmy! Dużo chłopów, ale nie daj im dobiec do dzwonu."
+	elif not battle.boss.awake and battle.most < 20:
+		hint.text = "Czerwona strzałka prowadzi do bossa: to %s. Zbierz większą hordę, zajrzyj po skrzynie i ruszaj." % battle.boss.title()
 	else:
 		hint.text = ""
 
 
 func _show_end() -> void:
 	var won := battle.won()
-	end = MenuPanel.new("Las jest Twój!" if won else "Kupka kości")
-	end.add_text("Łowczy upolowany. Zombiaki kłócą się o jego kapelusz." if won else "Kości do kości, korona na głowę i jeszcze raz.", 21, UiStyle.FADED)
-	end.add_text("Czas: %d:%02d\nNajwiększa armia: %d\nWskrzeszeni: %d\nPokonani: %d\nPoziomy ulepszeń: %d" % [int(battle.seconds) / 60, int(battle.seconds) % 60, battle.most, battle.raised, battle.people.fallen, _all_levels()], 23)
+	end = MenuPanel.new("Farmy są Twoje!" if won else "Kupka kości")
+	end.add_text("Paladyn pokonany, las i farmy zdobyte. Dalej jest miasto, ale jego bramy jeszcze się budują." if won else "Koniec drogi: %s. Kości do kości, korona na głowę i jeszcze raz." % Field.NAMES[battle.field.place].to_lower(), 21, UiStyle.FADED)
+	if won:
+		Crypt.conquer(battle.field.place)
+	if battle.horde.zbyszek() != Crowd.NOBODY and battle.people.fallen >= Crypt.RANK_NEEDS and Crypt.promote():
+		end.add_text("Zbyszek przeżył i awansuje: %s!" % Crypt.RANKS[Crypt.rank], 23, Color("#ffd27a"))
+	end.add_text("Czas: %d:%02d  ·  Największa armia: %d\nWskrzeszeni: %d  ·  Pokonani: %d\nPoziomy ulepszeń: %d" % [int(battle.seconds) / 60, int(battle.seconds) % 60, battle.most, battle.raised, battle.people.fallen, _all_levels()], 23)
 	_bank()
 	var souls := end.add_text("Do krypty: +%s, razem %d" % [Crypt.count_souls(battle.people.souls), Crypt.souls], 25, UiStyle.SOUL)
 	souls.name = "Souls"

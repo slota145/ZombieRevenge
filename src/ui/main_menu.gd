@@ -36,6 +36,8 @@ func _ready() -> void:
 	play.pressed.connect(open_play)
 	settings.pressed.connect(open_settings)
 	Crypt.prepare()
+	if Crypt.start != Field.Place.WOOD:
+		play.text = "Graj  ·  " + Field.NAMES[Crypt.start]
 	if Crypt.souls > 0:
 		crypt.text = "Krypta  ·  " + Crypt.count_souls(Crypt.souls)
 	crypt.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/crypt.tscn"))

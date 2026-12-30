@@ -8,6 +8,7 @@ var camera := Camera3D.new()
 var _souls: MeshInstance3D
 var _glow := OmniLight3D.new()
 var _skeleton: Node3D
+var _zbyszek: MenuFigures.Zombie
 var _candles: Array[OmniLight3D] = []
 var _wisps: Array[MeshInstance3D] = []
 var _time := 0.0
@@ -33,6 +34,13 @@ func _ready() -> void:
 	lord.rotation.y = 0.45
 	add_child(lord)
 	_bones()
+	_zbyszek = MenuFigures.Zombie.new(1, true)
+	_zbyszek.from = 0.55
+	_zbyszek.to = 0.75
+	_zbyszek.speed = 0.05
+	_zbyszek.ground = func(_x: float, _z: float) -> float: return 0.0
+	_zbyszek.position = Vector3(0.65, 0, -1.5)
+	add_child(_zbyszek)
 	camera.fov = 40.0
 	camera.position = Vector3(0, 2.5, 7.2)
 	camera.rotation.x = -0.14
@@ -152,6 +160,7 @@ func _bones() -> void:
 ## Shows what there is in the crypt now; bought = something new, so the lord lifts his staff.
 func show_crypt(bought := false) -> void:
 	_skeleton.visible = Crypt.level(Crypt.Id.OLD_BONES) > 0
+	_zbyszek.visible = Crypt.level(Crypt.Id.ZBYSZEK) > 0
 	for i: int in _wisps.size():
 		_wisps[i].visible = Crypt.souls > i * 8
 	_souls.visible = Crypt.souls > 0

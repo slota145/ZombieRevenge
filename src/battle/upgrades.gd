@@ -8,7 +8,7 @@ enum Rarity { COMMON, RARE, EPIC }
 
 const LEVELS := 5
 ## So many of the living have to fall for the next choice.
-const STEPS: Array[int] = [3, 8, 14, 21, 29, 38, 48, 60]
+const STEPS: Array[int] = [3, 8, 14, 21, 29, 38, 48, 60, 74, 90, 108, 128, 150, 175]
 const WEIGHTS: Array[float] = [10.0, 5.0, 3.0]
 const RARITY_NAMES: Array[String] = ["Zwykłe", "Rzadkie", "Epickie"]
 const RARITY_COLORS: Array[Color] = [Color("#d3d8de"), Color("#5fb0ff"), Color("#cf86ff")]

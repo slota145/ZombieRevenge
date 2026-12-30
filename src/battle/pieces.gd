@@ -5,7 +5,7 @@ extends RefCounted
 ##   houses: [x, z, half of the width, half of the depth]
 ##   things: [what, x, z, half of the side, height]
 ##   people: [peasants, guards, x, z, how far apart]
-##   grain:  Rect2 of a field;  chest: a place where a chest may stand
+##   grain:  Rect2 of a field;  beds: the same with vegetables;  chest: a place where a chest may stand
 
 const EASY: Array[Dictionary] = [
 	{"name": "mushrooms", "people": [[1, 0, -6.0, 5.0, 1.0], [1, 0, 7.0, -4.0, 1.0]], "things": [[&"logs", 3.0, 8.0, 1.0, 0.7]], "chest": Vector2(-9, -9)},
@@ -31,3 +31,29 @@ const START: Dictionary = {"name": "start", "people": [[1, 0, -4.0, -1.0, 0.5], 
 ## Where the Huntsman lives: an open glade, so that he can run and be cornered.
 const LAIR: Dictionary = {"name": "lair", "houses": [[-9.0, -9.0, 3.0, 2.5]], "people": [[0, 2, -7.0, 2.0, 1.5], [0, 2, 7.0, 3.0, 1.5]],
 	"things": [[&"logs", 9.0, -9.0, 1.0, 0.7], [&"tent", 4.0, -11.0, 1.2, 1.7]]}
+
+# the farms
+const EASY_FARM: Array[Dictionary] = [
+	{"name": "cabbages", "people": [[3, 0, -5.0, 3.0, 3.0]], "things": [[&"cart", 6.0, 4.0, 1.0, 1.0]], "beds": Rect2(-11, -8, 9, 9), "chest": Vector2(10, -10)},
+	{"name": "orchard", "people": [[2, 0, 0.0, 6.0, 2.0], [1, 0, 7.0, -7.0, 1.0]], "things": [[&"apple", -8.0, -8.0, 0.35, 4.0], [&"apple", -3.0, -8.0, 0.35, 4.0], [&"apple", 3.0, -9.0, 0.35, 4.0], [&"apple", -8.0, -2.0, 0.35, 4.0],
+		[&"apple", -3.0, -2.0, 0.35, 4.0], [&"apple", 3.0, -3.0, 0.35, 4.0], [&"apple", 9.0, 1.0, 0.35, 4.0]], "chest": Vector2(-11, -11)},
+]
+## Every one with a bell that peasants run to.
+const BELL: Array[Dictionary] = [
+	{"name": "bell village", "houses": [[-9.0, -7.0, 3.0, 2.5], [9.0, -7.0, 2.5, 3.0]], "people": [[6, 2, 0.0, 3.0, 5.0]], "things": [[&"bell", -4.0, -4.0, 0.7, 4.0], [&"well", 5.0, 6.0, 1.0, 1.2], [&"hay", -10.0, 4.0, 1.0, 1.4]]},
+	{"name": "bell field", "houses": [[9.0, -8.0, 3.0, 2.5]], "people": [[5, 0, -7.0, 2.0, 4.0], [2, 1, 7.0, 0.0, 2.0]], "things": [[&"bell", 5.0, -3.0, 0.7, 4.0], [&"cart", 8.0, 6.0, 1.0, 1.0]], "grain": Rect2(-13, -5, 10, 13), "chest": Vector2(-11, -11)},
+	{"name": "bell mill", "people": [[4, 1, 3.0, 3.0, 4.0], [2, 0, -8.0, 6.0, 2.0]], "things": [[&"mill", 8.0, -7.0, 2.2, 5.0], [&"bell", -5.0, -4.0, 0.7, 4.0], [&"hay", 11.0, 2.0, 1.0, 1.4], [&"logs", -10.0, -9.0, 1.0, 0.7]]},
+]
+const FARMLAND: Array[Dictionary] = [
+	{"name": "mill", "people": [[4, 1, -4.0, 3.0, 4.0]], "things": [[&"mill", -8.0, -7.0, 2.2, 5.0], [&"cart", 5.0, 5.0, 1.0, 1.0]], "grain": Rect2(4, -12, 9, 12), "chest": Vector2(12, 11)},
+	{"name": "big orchard", "people": [[4, 0, 6.0, 1.0, 3.5], [0, 2, -8.0, 7.0, 1.5]], "things": [[&"apple", -10.0, -9.0, 0.35, 4.0], [&"apple", -5.0, -9.0, 0.35, 4.0], [&"apple", 5.0, -9.0, 0.35, 4.0], [&"apple", 10.0, -9.0, 0.35, 4.0],
+		[&"apple", -10.0, -3.0, 0.35, 4.0], [&"apple", -5.0, -3.0, 0.35, 4.0], [&"apple", 11.0, 6.0, 0.35, 4.0]], "chest": Vector2(-12, 11)},
+	{"name": "vegetables", "houses": [[-8.0, -8.0, 3.0, 2.5]], "people": [[5, 0, 6.0, 0.0, 4.0], [1, 1, -8.0, -1.0, 1.5]], "things": [[&"well", -6.0, 5.0, 1.0, 1.2]], "beds": Rect2(3, -6, 10, 12), "chest": Vector2(-12, 11)},
+	{"name": "tithe", "people": [[2, 3, 5.0, -2.0, 3.0], [3, 0, -8.0, 4.0, 2.5]], "things": [[&"tent", 9.0, -7.0, 1.2, 1.7], [&"tent", 4.0, -9.0, 1.2, 1.7], [&"cart", -5.0, -5.0, 1.0, 1.0], [&"cart", -9.0, -7.0, 1.0, 1.0]], "chest": Vector2(12, -11)},
+	{"name": "village graves", "houses": [[9.0, 6.0, 2.5, 3.0]], "people": [[4, 1, 4.0, -3.0, 3.5]], "things": [[&"grave", -10.0, -5.0, 0.4, 1.1], [&"grave", -7.0, -5.0, 0.4, 1.1], [&"grave", -4.0, -5.0, 0.4, 1.1], [&"grave", -10.0, 0.0, 0.4, 1.1],
+		[&"grave", -7.0, 0.0, 0.4, 1.1], [&"grave", -10.0, 5.0, 0.4, 1.1]], "chest": Vector2(-12, -12)},
+]
+const START_FARMS: Dictionary = {"name": "start farms", "people": [[2, 0, -5.0, -4.0, 1.5], [1, 0, 6.0, -7.0, 0.5]], "things": [[&"hay", 7.0, 3.0, 1.0, 1.4]], "grain": Rect2(-13, -12, 6, 9)}
+## Where the Paladin lives: the yard of his chapel.
+const CHAPEL: Dictionary = {"name": "chapel", "people": [[0, 3, -7.0, 3.0, 2.0], [0, 3, 7.0, 3.0, 2.0]],
+	"things": [[&"chapel", -9.0, -8.0, 3.0, 5.0], [&"grave", 9.0, -9.0, 0.4, 1.1], [&"grave", 12.0, -9.0, 0.4, 1.1], [&"grave", 9.0, -5.0, 0.4, 1.1], [&"grave", 12.0, -5.0, 0.4, 1.1]]}

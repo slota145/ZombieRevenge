@@ -47,6 +47,8 @@ var tough := 1.0
 # upgrades of the crypt
 var bite := 1.0
 var hard := 1.0
+## How much better than at first Zbyszek is by now.
+var veteran := 1.0
 ## 0 = they do not explode, or do not go on without a head.
 var boom_damage := 0.0
 var boom_reach := 0.0
@@ -103,7 +105,7 @@ func raise(at: Vector3, turned: float, its_look: float, its_kind: int) -> int:
 		i = _free[_free.size() - 1]
 		_free.resize(_free.size() - 1)
 		_settle(i, at, turned, its_look, its_kind, HEALTH[its_kind])
-	health[i] *= tough * hard
+	health[i] *= tough * hard * (veteran if its_kind == Kind.ZBYSZEK else 1.0)
 	_speed[i] = _rng.randf_range(2.5, 3.7) * haste * (1.2 if its_kind == Kind.SKELETON else 1.0)
 	state[i] = State.RISING
 	act[i] = Act.RISE
@@ -124,11 +126,24 @@ func set_tough(to: float) -> void:
 		health[i] *= times
 
 
-## So many fall apart for their lord, the ones without a head first; nothing explodes.
+## Zbyszek, while he still stands, or NOBODY.
+func zbyszek() -> int:
+	for i: int in count:
+		if alive[i] and kind[i] == Kind.ZBYSZEK:
+			return i
+	return NOBODY
+
+
+## Everybody but Zbyszek: he alone is not an army yet.
+func recruits() -> int:
+	return alive_count - int(zbyszek() != NOBODY)
+
+
+## So many fall apart for their lord, the ones without a head first; nothing explodes. Zbyszek does not feel like it.
 func give(many: int) -> void:
 	for headless_ones: int in [1, 0]:
 		for i: int in count:
-			if many > 0 and alive[i] and headless[i] == headless_ones:
+			if many > 0 and alive[i] and kind[i] != Kind.ZBYSZEK and headless[i] == headless_ones:
 				many -= 1
 				_fall_apart(i)
 
@@ -310,11 +325,13 @@ func _attack(i: int, in_pack: bool) -> bool:
 func _land(i: int) -> void:
 	var who := target[i]
 	if foes and who >= 0 and foes.alive[who] and Vector2(foes.x[who] - x[i], foes.z[who] - z[i]).length() < REACH + 0.6:
-		foes.hurt(who, DAMAGE[kind[i]] * bite, x[i], z[i], 0.5, 0)
+		foes.hurt(who, DAMAGE[kind[i]] * bite * (veteran if kind[i] == Kind.ZBYSZEK else 1.0), x[i], z[i], 0.5, 0)
 
 
 func _die(i: int) -> void:
 	state[i] = State.DEAD
+	if kind[i] == Kind.ZBYSZEK:
+		events.append([&"zbyszek", Vector3(x[i], y[i] + 1.6, z[i])])
 	_rest[i] = FALLEN
 	events.append([&"bones", Vector3(x[i], y[i] + 0.6, z[i])])
 	if boom_damage > 0.0 and foes:

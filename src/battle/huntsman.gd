@@ -1,6 +1,6 @@
 class_name Huntsman
-extends RefCounted
-## The boss of the wood. His body is one of People; here is his head. He keeps away and shoots, leaves traps where he
+extends Boss
+## The boss of the wood. He keeps away and shoots, leaves traps where he
 ## runs, and at half of his health whistles for help. But he smokes a pipe: after a long run he has to catch his breath,
 ## and then he can be caught.
 
@@ -38,11 +38,6 @@ const KICK_EVERY := 3.4
 const KICK_UNDEAD := 24.0
 const KICK_LORD := 14.0
 
-var people: People
-var me := -1
-var home := Vector2.ZERO
-var awake := false
-var called := false
 var arrows: Array[Arrow] = []
 var traps: Array[Trap] = []
 ## Where he aims, for the line on the ground; ZERO = he does not.
@@ -60,21 +55,19 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _init(who: People, at: Vector2, number: int) -> void:
-	people = who
-	home = at
+	super(who, at, People.Kind.HUNTSMAN)
 	_rng.seed = number
-	me = people.settle(at + Vector2(0, -3), People.Kind.HUNTSMAN)
-	people.huntsman = self
 	for i: int in 5:
 		_put_trap(home + Vector2.from_angle(PI * (0.08 + 0.21 * i)) * _rng.randf_range(8.0, 12.0))
 
 
-func alive() -> bool:
-	return people.alive[me] == 1
+func title() -> String:
+	return "Łowczy"
 
 
-func health() -> float:
-	return clampf(people.health[me] / HEALTH, 0.0, 1.0)
+func struck(by_wave: bool) -> void:
+	if by_wave:
+		disturb()
 
 
 func _put_trap(at: Vector2) -> void:

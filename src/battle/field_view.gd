@@ -1,13 +1,14 @@
 class_name FieldView
 extends Node3D
-## The picture of the Field: a wood by moonlight, a farm with lit windows, the glade of the Huntsman, and the open grave the
-## lord comes from.
+## The picture of the Field: a wood by moonlight or farms at dusk, houses with lit windows, bells, the place of the boss, the
+## open grave or the gate the lord comes from, and the gate he leaves through.
 
 var _material := ShaderMaterial.new()
 var _field: Field
 var _parts: Dictionary[Vector2i, MeshBuilder] = {}
 var _flames: Dictionary[Vector2, Node3D] = {}
 var _chests: Dictionary[Vector2, Node3D] = {}
+var _bells: Dictionary[Vector2, Node3D] = {}
 var _rng := RandomNumberGenerator.new()
 
 
@@ -45,6 +46,13 @@ func show_field(field: Field, flames := false) -> void:
 	world.environment = env
 	add_child(world)
 
+	if field.place == Field.Place.FARMS:  # the last light of the day
+		moon.light_color = Color("#f2c9a0")
+		moon.rotation = Vector3(-0.65, -0.8, 0)
+		env.background_color = Color("#33202e")
+		env.ambient_light_color = Color("#96809c")
+		env.fog_light_color = Color("#46293a")
+
 	_field = field
 	for h: Array in field.houses:
 		_house(_part_at(h[0], h[1]), Vector3(h[0], 0, h[1]), h[2], h[3])
@@ -67,7 +75,10 @@ func show_field(field: Field, flames := false) -> void:
 			for k: int in 2:
 				_tree(_part_at(x, side * deep), Vector3(x + _rng.randf(), 0, side * (deep + 1.0 + k * 3.0 + _rng.randf() * 1.6)))
 			x += 2.6
-	_grave(_part_at(field.start.x, field.start.z), field.start + Vector3(0, 0, 1.5))
+	if field.place == Field.Place.WOOD:
+		_grave(_part_at(field.start.x, field.start.z), field.start + Vector3(0, 0, 1.5))
+	else:
+		show_gate(Vector2(field.start.x, field.start.z + 5.2))
 	_campfire(Vector3(field.lair.x + 2.0, 0, field.lair.y - 5.0))
 	_material.shader = preload("res://assets/shaders/field.gdshader")
 	for b: MeshBuilder in _parts.values():
@@ -82,11 +93,48 @@ func show_field(field: Field, flames := false) -> void:
 			[Vector3(-0.3, 0.38, 0), Vector3(0.1, 0.7, 0.68), Color("#b08d45")], [Vector3(0.3, 0.38, 0), Vector3(0.1, 0.7, 0.68), Color("#b08d45")]], MenuFigures.solid())
 		MenuFigures.part(chest, Vector3.ZERO, [[Vector3(0, 0.46, 0.33), Vector3(0.16, 0.2, 0.04), Color.WHITE], [Vector3(0, 1.5, 0), Vector3(0.05, 1.2, 0.05), Color.WHITE]], MenuFigures.glowing(MenuFigures.SOUL, 0.9))
 		_chests[c] = chest
+	for at: Vector2 in field.bells:
+		var bell := MenuFigures.part(self, Vector3(at.x, 3.35, at.y), [[Vector3(0, -0.18, 0), Vector3(0.36, 0.3, 0.36), Color("#c89a3a")], [Vector3(0, -0.42, 0), Vector3(0.56, 0.2, 0.56), Color("#dcae48")],
+			[Vector3(0, -0.58, 0), Vector3(0.14, 0.14, 0.14), Color("#6b5327")]], MenuFigures.solid())
+		_bells[at] = bell
 
 	if flames:
 		for g: Vector2 in field.graves:
 			_flames[g] = MenuFigures.part(self, Vector3(g.x, 0, g.y + 1.0), [[Vector3(0, 0.3, 0), Vector3(0.2, 0.22, 0.2), Color.WHITE], [Vector3(0.02, 0.48, 0), Vector3(0.11, 0.18, 0.11), Color.WHITE],
 				[Vector3(-0.02, 0.62, 0), Vector3(0.05, 0.12, 0.05), Color.WHITE]], MenuFigures.glowing(MenuFigures.SOUL, 0.9))
+
+
+## An arch of old stones with the light of souls in it.
+func show_gate(at: Vector2) -> void:
+	var stone := Color("#6d7383")
+	var boxes: Array[Array] = [[Vector3(0, 3.1, 0), Vector3(3.0, 0.5, 0.7), stone], [Vector3(0, 3.5, 0), Vector3(1.6, 0.35, 0.6), stone.darkened(0.15)], [Vector3(0, 0.06, 0), Vector3(3.2, 0.12, 1.4), stone.darkened(0.25)]]
+	for side: float in [-1.0, 1.0]:
+		for k: int in 4:
+			boxes.append([Vector3(side * 1.25, 0.4 + k * 0.72, 0), Vector3(0.62 - 0.05 * (k % 2), 0.68, 0.62), stone.darkened(0.08 * (k % 3))])
+	MenuFigures.part(self, Vector3(at.x, 0, at.y), boxes, MenuFigures.solid())
+	MenuFigures.part(self, Vector3(at.x, 0, at.y), [[Vector3(0, 1.45, 0), Vector3(1.9, 2.8, 0.08), Color.WHITE]], MenuFigures.glowing(MenuFigures.SOUL, 0.7))
+	var light := OmniLight3D.new()
+	light.light_color = MenuFigures.SOUL
+	light.omni_range = 9.0
+	light.light_energy = 1.8
+	light.position = Vector3(at.x, 2.0, at.y + 1.0)
+	add_child(light)
+
+
+func ring_bell(at: Vector2) -> void:
+	if _bells.has(at):
+		var t := create_tween()
+		for turned: float in [0.6, -0.5, 0.35, -0.2, 0.0]:
+			t.tween_property(_bells[at], "rotation:x", turned, 0.22).set_trans(Tween.TRANS_SINE)
+
+
+## It falls down and stays there.
+func break_bell(at: Vector2) -> void:
+	if _bells.has(at):
+		var t := create_tween().set_parallel()
+		t.tween_property(_bells[at], "position", Vector3(at.x + 0.3, 0.45, at.y + 1.3), 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		t.tween_property(_bells[at], "rotation", Vector3(1.4, 0.5, 0.3), 0.4)
+		_bells.erase(at)
 
 
 func open_grave(at: Vector2) -> void:
@@ -134,6 +182,18 @@ func _ground() -> void:
 						for k: int in 3:
 							var stalk := Vector3(i + 0.15 + k * 0.3, 0, j + _rng.randf_range(0.3, 0.7))
 							b.box(stalk, stalk + Vector3(0.08, _rng.randf_range(0.35, 0.6), 0.08), Color("#c9a94f").darkened(_rng.randf() * 0.2))
+			for r: Rect2 in _field.beds:
+				if r.has_point(at):
+					grass = false
+					color = Color("#5b4534") if j % 2 else Color("#4a392c")
+					if j % 2:
+						var m := Vector3(i + 0.5, 0, j + 0.5)
+						if (i / 3) % 2:  # pumpkins
+							b.box(m - Vector3(0.24, 0, 0.24), m + Vector3(0.24, 0.34, 0.24), Color("#d07a2c").darkened(_rng.randf() * 0.2))
+							b.box(m + Vector3(-0.05, 0.34, -0.05), m + Vector3(0.05, 0.46, 0.05), Color("#53703a"))
+						else:
+							b.box(m - Vector3(0.28, 0, 0.28), m + Vector3(0.28, 0.16, 0.28), Color("#5d8a4a").darkened(_rng.randf() * 0.2))
+							b.box(m + Vector3(-0.17, 0.16, -0.17), m + Vector3(0.17, 0.32, 0.17), Color("#93bd6b"))
 			b.top(i, 0.0, j, 1.0, color.darkened(_rng.randf() * 0.1))
 			if grass and _rng.randf() < 0.22:
 				var stalk := Vector3(i + _rng.randf(), 0, j + _rng.randf())
@@ -200,6 +260,52 @@ func _thing(b: MeshBuilder, what: StringName, at: Vector3, half: float, high: fl
 			b.box(at + Vector3(x, 0.8, -0.1), at + Vector3(x + 0.15, 2.3, 0.1), Color("#5a412c"))
 		for k: int in 3:
 			b.box(at + Vector3(-half - 0.2, 2.2 + k * 0.22, -0.8 + k * 0.27), at + Vector3(half + 0.2, 2.44 + k * 0.22, 0.8 - k * 0.27), Color("#7a4438"))
+	elif what == &"bell":
+		var wood := Color("#5a412c")
+		b.box(at + Vector3(-0.75, 0, -0.75), at + Vector3(0.75, 0.3, 0.75), Color("#7f7f86"))
+		for x: float in [-0.6, 0.44]:
+			for z: float in [-0.6, 0.44]:
+				b.box(at + Vector3(x, 0.3, z), at + Vector3(x + 0.16, 3.6, z + 0.16), wood)
+		b.box(at + Vector3(-0.6, 1.2, -0.58), at + Vector3(0.6, 1.34, -0.46), wood)
+		b.box(at + Vector3(-0.6, 1.2, 0.46), at + Vector3(0.6, 1.34, 0.58), wood)
+		b.box(at + Vector3(-0.6, 3.4, -0.08), at + Vector3(0.6, 3.56, 0.08), wood)
+		for k: int in 4:
+			var w := 1.0 - k * 0.25
+			b.box(at + Vector3(-w, 3.6 + k * 0.24, -w), at + Vector3(w, 3.86 + k * 0.24, w), Color("#7a4438").darkened(0.06 * (k % 2)))
+	elif what == &"mill":
+		for k: int in 5:
+			var w := half * (1.0 - k * 0.1)
+			b.box(at + Vector3(-w, k * 1.1, -w), at + Vector3(w, (k + 1) * 1.1, w), (Color("#77757c") if k == 0 else Color("#b8a685")).darkened(_rng.randf() * 0.1))
+		for k: int in 4:
+			var w := half * (0.75 - k * 0.17)
+			b.box(at + Vector3(-w, 5.5 + k * 0.4, -w), at + Vector3(w, 5.92 + k * 0.4, w), Color("#7a4438").darkened(0.05 * (k % 2)))
+		b.box(at + Vector3(-0.45, 0, half - 0.05), at + Vector3(0.45, 1.7, half + 0.06), Color("#5d3f29"))
+		_sails(at + Vector3(0, 4.7, half + 0.2))
+	elif what == &"chapel":
+		var stone := Color("#a9a7ae")
+		b.box(at + Vector3(-half, 0, -half), at + Vector3(half, 0.5, half), Color("#77757c"))
+		b.box(at + Vector3(-half + 0.2, 0.5, -half + 0.2), at + Vector3(half - 0.2, 3.4, half - 0.2), stone)
+		for k: int in 7:
+			var w := (half + 0.3) * (1.0 - k / 7.0)
+			b.box(at + Vector3(-w, 3.4 + k * 0.4, -half - 0.3), at + Vector3(w, 3.82 + k * 0.4, half + 0.3), Color("#4e5a78").darkened(0.05 * (k % 2)))
+		b.box(at + Vector3(-0.9, 0, half - 0.2), at + Vector3(0.9, 6.4, half + 1.2), stone.darkened(0.08))
+		for k: int in 5:
+			var w := 1.1 - k * 0.22
+			b.box(at + Vector3(-w, 6.4 + k * 0.45, half + 0.5 - w), at + Vector3(w, 6.87 + k * 0.45, half + 0.5 + w), Color("#4e5a78").darkened(0.05 * (k % 2)))
+		b.box(at + Vector3(-0.5, 0, half + 1.15), at + Vector3(0.5, 1.9, half + 1.26), Color("#5d3f29"))
+		var sun: Array[Array] = [[Vector3(0, 4.6, half + 1.26), Vector3(0.7, 0.7, 0.08), Color.WHITE], [Vector3(0, 4.6, half + 1.24), Vector3(1.2, 0.16, 0.06), Color.WHITE], [Vector3(0, 4.6, half + 1.24), Vector3(0.16, 1.2, 0.06), Color.WHITE]]
+		for side: float in [-1.0, 1.0]:
+			sun.append([Vector3(side * half * 0.62, 1.9, half - 0.18), Vector3(0.5, 1.3, 0.1), Color.WHITE])
+		MenuFigures.part(self, at, sun, MenuFigures.glowing(Color("#ffc869"), 0.8))
+	elif what == &"apple":
+		b.box(at + Vector3(-0.2, 0, -0.2), at + Vector3(0.2, 1.7, 0.2), Color("#5a4433"))
+		var green := Color("#5c7a3d").darkened(_rng.randf() * 0.2)
+		b.box(at + Vector3(-1.3, 1.5, -1.3), at + Vector3(1.3, 2.7, 1.3), green)
+		b.box(at + Vector3(-0.95, 2.7, -0.95), at + Vector3(0.95, 3.4, 0.95), green.lightened(0.05))
+		for k: int in 8:
+			var side := Vector2.from_angle(k * TAU / 8.0 + 0.2)
+			var p := at + Vector3(clampf(side.x * 1.8, -1.3, 1.3), 1.7 + (k * 5 % 8) * 0.12, clampf(side.y * 1.8, -1.3, 1.3))
+			b.box(p - Vector3.ONE * 0.12, p + Vector3.ONE * 0.12, Color("#c23b2e"))
 	elif what == &"hay" or what == &"kiln":
 		for k: int in 4:
 			var w := half * (1.05 - k * 0.2)
@@ -225,6 +331,17 @@ func _thing(b: MeshBuilder, what: StringName, at: Vector3, half: float, high: fl
 			b.box(at + Vector3(-half, 0.65, z), at + Vector3(half, 1.05, z + 0.1), Color("#7d5c3d"))
 			b.box(at + Vector3(-0.4, 0, z - 0.1), at + Vector3(0.4, 0.8, z), Color("#4a3524"))
 		b.box(at + Vector3(half, 0.5, -0.05), at + Vector3(half + 1.2, 0.6, 0.05), Color("#6d4f34"))
+
+
+func _sails(at: Vector3) -> void:
+	var boxes: Array[Array] = [[Vector3.ZERO, Vector3(0.4, 0.4, 0.4), Color("#4a3524")]]
+	for way: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN]:
+		var across := Vector3(-way.y, way.x, 0)
+		boxes.append([way * 1.5 + Vector3(0, 0, 0.1), way.abs() * 3.0 + across.abs() * 0.12 + Vector3(0, 0, 0.1), Color("#5a412c")])
+		boxes.append([way * 1.8 + across * 0.36 + Vector3(0, 0, 0.1), way.abs() * 2.2 + across.abs() * 0.6 + Vector3(0, 0, 0.05), Color("#d2c7a6")])
+	var sails := MenuFigures.part(self, at, boxes, MenuFigures.solid())
+	sails.rotation.z = 0.4
+	create_tween().set_loops().tween_property(sails, "rotation:z", TAU, 14.0).as_relative()
 
 
 func _tree(b: MeshBuilder, at: Vector3) -> void:

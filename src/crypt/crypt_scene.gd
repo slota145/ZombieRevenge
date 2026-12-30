@@ -6,6 +6,8 @@ const BOUGHT := preload("res://assets/sounds/raise.ogg")
 
 var start := UiStyle.button("Wyrusz na run", 28, Vector2(0, 66))
 var back := UiStyle.button("Menu", 22, Vector2(150, 66))
+## Where the next run starts; hidden until there is something to choose.
+var where := UiStyle.button("", 22, Vector2(200, 66))
 var souls := UiStyle.label("", 30, UiStyle.SOUL)
 var buy_buttons: Dictionary[Crypt.Id, Button] = {}
 
@@ -33,7 +35,7 @@ func _ready() -> void:
 	add_child(_bought)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 10)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(column)
 	column.anchor_left = 0.5
@@ -48,12 +50,14 @@ func _ready() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
 	top.add_child(souls)
-	_list.add_theme_constant_override("separation", 12)
+	_list.add_theme_constant_override("separation", 10)
 	column.add_child(_list)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 10)
 	column.add_child(row)
 	row.add_child(back)
+	row.add_child(where)
+	where.pressed.connect(_change_start)
 	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiStyle.shine(start)
 	row.add_child(start)
@@ -65,6 +69,8 @@ func _ready() -> void:
 
 func _show(bought := false) -> void:
 	souls.text = Crypt.count_souls(Crypt.souls)
+	where.visible = Crypt.farthest_start() > 0
+	where.text = "Start: " + Field.NAMES[Crypt.start]
 	for old: Node in _list.get_children():
 		_list.remove_child(old)
 		old.queue_free()
@@ -93,7 +99,7 @@ func _shelf(id: Crypt.Id) -> PanelContainer:
 	var about := UiStyle.label(Crypt.about(id), 20, UiStyle.FADED)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.add_child(about)
-	if most > 1:
+	if most > 1 or (id == Crypt.Id.ZBYSZEK and level > 0):
 		var text := Crypt.numbers(id, level) if level > 0 else ""
 		if level < most:
 			text += ("  →  " if text != "" else "") + Crypt.numbers(id, level + 1)
@@ -114,6 +120,11 @@ func buy(id: Crypt.Id) -> void:
 	if Crypt.buy(id):
 		_bought.play()
 		_show(true)
+
+
+func _change_start() -> void:
+	Crypt.start_next()
+	_show()
 
 
 func open_run() -> void:

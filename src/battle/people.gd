@@ -7,13 +7,13 @@ extends Crowd
 enum State { CALM, FLEE, FIGHT, DEAD, GONE }
 ## How somebody looks because of the horde; the shader knows the same numbers.
 enum Mood { NONE, COLD, FROZEN, SCARED }
-enum Kind { PEASANT, GUARD, HUNTSMAN }
+enum Kind { PEASANT, GUARD, HUNTSMAN, PALADIN }
 
-const HEALTH: Array[float] = [30.0, 70.0, Huntsman.HEALTH]
+const HEALTH: Array[float] = [30.0, 70.0, Huntsman.HEALTH, Paladin.HEALTH]
 const DAMAGE := 13.0
 const REACH := 1.7
 const STRIKE_EVERY := 1.25
-const SOULS: Array[int] = [1, 2, 25]
+const SOULS: Array[int] = [1, 2, 25, 40]
 const PEASANT_SEES := 7.5
 const GUARD_SEES := 10.0
 ## A scream is heard this far.
@@ -35,7 +35,10 @@ var lord: LordState
 var fallen := 0
 ## What the lord brings to his crypt from this run.
 var souls := 0
-var huntsman: Huntsman
+var boss: Boss
+var bells: Array[Bell] = []
+## How strong the guards of this place are.
+var strength := 1.0
 ## What was loud since the battle asked last.
 var noise := 0.0
 ## Who fell since the battle asked last.
@@ -55,6 +58,9 @@ var _goal_z := PackedFloat32Array()
 ## Seconds left of running away or of looking for the enemy.
 var _fear := PackedFloat32Array()
 var _patrols := PackedByteArray()
+## The bell somebody runs to, or -1, and how many times he will still ring it.
+var _bell := PackedInt32Array()
+var _rings := PackedInt32Array()
 ## Seconds without moving, seconds in the cold, seconds until he can be scared again.
 var _frozen := PackedByteArray()
 var _still := PackedFloat32Array()
@@ -68,6 +74,12 @@ func settle(at: Vector2, who: Kind, on_patrol := false) -> int:
 	for a: PackedFloat32Array in [_home_x, _home_z, _goal_x, _goal_z, _fear, _breath, _still, _cold, _brave]:
 		a.resize(count)
 	_patrols.resize(count)
+	_bell.resize(count)
+	_rings.resize(count)
+	_bell[i] = -1
+	_rings[i] = Bell.RINGS
+	if who == Kind.GUARD:
+		health[i] *= strength
 	mood.resize(count)
 	_frozen.resize(count)
 	_patrols[i] = int(on_patrol)
@@ -101,7 +113,7 @@ func take_away(i: int) -> void:
 func bodies_near(px: float, pz: float, within: float) -> PackedInt32Array:
 	var found: Array[Vector2] = []
 	for i: int in count:
-		if state[i] == State.DEAD and kind[i] != Kind.HUNTSMAN:
+		if state[i] == State.DEAD and kind[i] < Kind.HUNTSMAN:
 			var d := Vector2(x[i] - px, z[i] - pz).length()
 			if d <= within:
 				found.append(Vector2(d, i))
@@ -110,6 +122,16 @@ func bodies_near(px: float, pz: float, within: float) -> PackedInt32Array:
 	for f: Vector2 in found:
 		out.append(int(f.y))
 	return out
+
+
+## A boss behind his shield does not feel much, and no blow stops him.
+func hurt(i: int, damage: float, from_x: float, from_z: float, push: float, stun := 1) -> void:
+	if kind[i] == Kind.PALADIN:
+		if not boss.open():
+			events.append([&"clang", Vector3(x[i], 1.6, z[i])])
+		super(i, damage * boss.takes(), from_x, from_z, push * boss.moves(), 0)
+	else:
+		super(i, damage, from_x, from_z, push, stun)
 
 
 func _think(i: int) -> void:
@@ -126,8 +148,8 @@ func _think(i: int) -> void:
 		if act[i] == Act.PANIC:
 			act[i] = Act.NONE
 		return
-	if kind[i] == Kind.HUNTSMAN:
-		huntsman.think()
+	if kind[i] >= Kind.HUNTSMAN:
+		boss.think()
 	elif kind[i] == Kind.PEASANT:
 		_peasant(i)
 	else:
@@ -146,7 +168,7 @@ func _feel_the_horde(i: int) -> void:
 			hurt(i, 1.0, horde.x[near], horde.z[near], 0.5, 0)
 			return
 		_cold[i] += PERIOD
-		if frost_freezes and _cold[i] > FREEZES_AFTER and kind[i] != Kind.HUNTSMAN:
+		if frost_freezes and _cold[i] > FREEZES_AFTER and kind[i] < Kind.HUNTSMAN:
 			_cold[i] = 0.0
 			_still[i] = FROZEN_FOR
 			_frozen[i] = 1
@@ -179,10 +201,13 @@ func _peasant(i: int) -> void:
 				progress[i] = 0.0
 				noise += 0.6
 				events.append([&"scream", Vector3(x[i], 1.5, z[i])])
-				_call_guards(x[i], z[i], danger)
+				_call_guards(x[i], z[i], danger, HEARS)
 			_fear[i] = 2.5
 			_choose_way(i, danger)
 	if state[i] == State.FLEE:
+		if _bell[i] >= 0:
+			_go_ringing(i)
+			return
 		_fear[i] -= PERIOD
 		_breath[i] = maxf(_breath[i] - PERIOD / 6.0, 0.0)
 		act[i] = Act.PANIC
@@ -200,6 +225,9 @@ func _peasant(i: int) -> void:
 ## Away from the danger, a little towards the nearest guard who does not stand behind it.
 func _choose_way(i: int, danger: Vector2) -> void:
 	var here := Vector2(x[i], z[i])
+	_bell[i] = _find_bell(i, here, danger)
+	if _bell[i] >= 0:
+		return
 	var away := (here - danger).normalized()
 	var best := 30.0
 	var help := Vector2.ZERO
@@ -216,9 +244,45 @@ func _choose_way(i: int, danger: Vector2) -> void:
 	_goal_z[i] = here.y + way.y * 8.0
 
 
-func _call_guards(px: float, pz: float, danger: Vector2) -> void:
+## The nearest bell he can still ring; not when the danger stands on the way or at his heels.
+func _find_bell(i: int, here: Vector2, danger: Vector2) -> int:
+	if _rings[i] <= 0:
+		return -1
+	var best := -1
+	var least := Bell.NEAR
+	for b: int in bells.size():
+		var to := bells[b].at - here
+		var far := to.length()
+		if bells[b].health > 0.0 and far < least and danger.distance_to(bells[b].at) > 3.0 and (far < 2.5 or to.dot(danger - here) < 0.3 * far * here.distance_to(danger)):
+			least = far
+			best = b
+	return best
+
+
+func _go_ringing(i: int) -> void:
+	var bell := bells[_bell[i]]
+	var here := Vector2(x[i], z[i])
+	act[i] = Act.PANIC
+	_fear[i] = 2.5
+	if bell.health <= 0.0 or _rings[i] <= 0:
+		_bell[i] = -1
+	elif here.distance_to(bell.at) > 2.1:
+		_breath[i] = maxf(_breath[i] - PERIOD / 9.0, 0.0)
+		_walk(i, bell.at.x, bell.at.y, 1.7, _speed[i] * (0.6 + 0.4 * _breath[i]))
+	else:
+		gait[i] *= 0.4
+		yaw[i] = atan2(bell.at.x - here.x, bell.at.y - here.y)
+		if bell.cool <= 0.0:
+			bell.cool = Bell.EVERY
+			_rings[i] -= 1
+			noise += Bell.NOISE
+			events.append([&"bell", Vector3(bell.at.x, 3.0, bell.at.y)])
+			_call_guards(here.x, here.y, here, Bell.HEARD)
+
+
+func _call_guards(px: float, pz: float, danger: Vector2, within: float) -> void:
 	for g: int in count:
-		if kind[g] == Kind.GUARD and alive[g] and state[g] == State.CALM and Vector2(x[g] - px, z[g] - pz).length() < HEARS:
+		if kind[g] == Kind.GUARD and alive[g] and state[g] == State.CALM and Vector2(x[g] - px, z[g] - pz).length() < within:
 			state[g] = State.FIGHT
 			_fear[g] = 5.0
 			_goal_x[g] = danger.x
@@ -246,7 +310,7 @@ func _guard(i: int) -> void:
 			if state[i] == State.CALM:
 				noise += 1.5
 				events.append([&"alarm", Vector3(x[i], 1.5, z[i])])
-				_call_guards(x[i], z[i], Vector2(x[i], z[i]))
+				_call_guards(x[i], z[i], Vector2(x[i], z[i]), HEARS)
 			state[i] = State.FIGHT
 			_fear[i] = 3.0
 		elif from_home >= POST and not _patrols[i]:
@@ -294,9 +358,9 @@ func _land(i: int) -> void:
 	if _target_place(i).distance_to(Vector2(x[i], z[i])) > REACH + 0.5:
 		return
 	if target[i] == LORD:
-		lord.hurt(DAMAGE)
+		lord.hurt(DAMAGE * (0.5 + 0.5 * strength))
 	else:
-		horde.hurt(target[i], DAMAGE * 1.35, x[i], z[i], 2.0)
+		horde.hurt(target[i], DAMAGE * 1.35 * strength, x[i], z[i], 2.0)
 
 
 func _die(i: int) -> void:

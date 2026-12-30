@@ -76,11 +76,30 @@ func run() -> void:
 	scene.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await _frames(5)
 	check(scene._pause == null and scene.battle.seconds > seconds, "and ends it")
+	# through the gate with somebody from the army
+	scene.battle.people.fallen = 30
+	scene.battle._choices = Upgrades.STEPS.size()
+	scene.battle.horde.raise(scene.battle.lord.position, 0.0, 0.5, Horde.Kind.GUARD)
+	scene.battle.people.hurt(scene.battle.boss.me, 1e6, 0.0, 0.0, 0.0)
+	await _frames(20)
+	check(Crypt.beaten == 1 and scene._upgrades != null, "the Huntsman fallen: the shortcut is there, and one more upgrade")
+	scene._upgrades.chosen.emit(scene.battle.offer[0])
+	scene.battle.people.souls = 5
+	scene.battle.lord.position = Vector3(scene.battle.field.gate.x, 0, scene.battle.field.gate.y + 1.0)
+	for i: int in 300:
+		await process_frame
+		if current_scene and current_scene != scene:
+			break
+	await _frames(3)
+	scene = current_scene
+	check(scene.battle.field.place == Field.Place.FARMS and scene.battle.horde.alive_count == 1 and _sum(scene.battle.levels) == 2, "through the gate to the farms with everything")
+	check(Crypt.souls == 5 and scene.battle.people.souls == 5, "souls are brought once")
 	scene.battle.people.souls = 7
 	scene.pause()
 	check(Crypt.souls == 7, "a break already brings the souls to the crypt")
 	scene.pause()
 	scene.battle.people.souls = 12
+	scene.battle.second_chance = false
 	scene.battle.lord.safe = 0.0
 	scene.battle.lord.hurt(1000.0)
 	scene._end_in = 0.1
@@ -93,6 +112,13 @@ func run() -> void:
 	check(Crypt.souls == 12, "the end brings the rest, once")
 	await _frames(3)
 	check(current_scene.scene_file_path == "res://scenes/main_menu.tscn", "back to the menu")
+
+
+func _sum(levels: Dictionary[Upgrades.Id, int]) -> int:
+	var out := 0
+	for level: int in levels.values():
+		out += level
+	return out
 
 
 ## At least so many frames and as much time.

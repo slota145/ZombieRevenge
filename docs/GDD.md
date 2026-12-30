@@ -70,6 +70,12 @@ Trupy układają się w wielką kupę i wchodzą po sobie na mury, jak w World W
 
 Świat do zwiedzania, podzielony na strefy o rosnącej trudności. Każda ma inny problem, nie tylko mocniejszych ludzi.
 
+**Zrobione: las i farmy.** Po pokonaniu bossa alarm cichnie i otwiera się zielona brama; do następnej strefy przechodzi cała
+armia, ulepszenia, limit i dusze. Alarm liczy się tam od zera.
+
+- **[P] Farmy (P5):** około 90 ludzi, strażnicy o 30% silniejsi. Trzy dzwony: uciekający chłop biegnie do najbliższego i dzwoni
+  do trzech razy, a każde uderzenie to +6 alarmu i strażnicy z okolicy. Dzwon można rozwalić kosturem.
+
 **[P]** Lista stref (autor podał przykład: las, farmy, miasta, zamki, stolica):
 
 | Strefa | Problem |
@@ -83,6 +89,7 @@ Trupy układają się w wielką kupę i wchodzą po sobie na mury, jak w World W
 
 - **Alarm:** rośnie z czasem i hałasem, a z nim siła patroli. Zwiedzanie jest dozwolone, ale kosztuje.
 - **Skróty:** po pokonaniu bossa możesz zaczynać od dalszej strefy, ale z mniejszą liczbą ulepszeń.
+  Są od P5: start wybiera się w krypcie. **[P]** Na farmach zaczynasz sam, z dwoma ulepszeniami i limitem większym o 8.
 - **[P]** Strefa składa się losowo z ręcznie zrobionych kawałków, żeby las się nie znudził. Tak działa P3: 15 kawałków
   po 30 m, las z pasem farmy, na północy polana Łowczego.
 - **[P] Alarm w P3:** pasek 0–100. Rośnie z czasem, od krzyków, rogów, fali i wybuchów. Co 20 punktów przychodzi patrol
@@ -104,6 +111,10 @@ każdy ma słabość.
 **Łowczy w P3 [P]:** celuje (czerwona linia, można uskoczyć), ucieka, zostawia sidła i odkopuje tych, którzy go obskoczą.
 Po długim biegu musi złapać oddech i wtedy da się go dopaść. W połowie zdrowia wzywa trzech strażników i strzela po trzy
 strzały naraz.
+
+**Paladyn w P5 [P]:** za tarczą bierze od hordy tylko ćwierć obrażeń i miażdży po kilka zombiaków. Gdy władca uderzy go osobiście,
+opuszcza tarczę i chce pojedynku: bije w czerwone koło (można uskoczyć), a potem młot więźnie w ziemi i horda ma chwilę na atak.
+W połowie zdrowia woła czterech strażników i bierze większy zamach.
 
 **[P]** Pokonanego silnego przeciwnika można wskrzesić na resztę runu.
 
@@ -134,12 +145,15 @@ Wybierasz 1 z 3. Wybór jest po 3, 8, 14, 21, 29, 38, 48 i 60 pokonanych oraz ze
 
 ### W krypcie (na stałe, za dusze)
 
-Dusze zostawia każdy pokonany: chłop 1, strażnik 2, Łowczy 25. Zostają też po przegranej. Liczby są w `src/crypt/crypt.gd`.
+Dusze zostawia każdy pokonany: chłop 1, strażnik 2, Łowczy 25, Paladyn 40. Zostają też po przegranej. Liczby są w `src/crypt/crypt.gd`.
 
 - **Stare Kości** (jest, 50 dusz): WSTAŃ! działa też na groby. **[P]** Szkielety są szybkie i kruche, a groby odpowiadają
   dopiero, gdy władca ma już kogoś w armii, żeby pierwszych rekrutów dalej kładł własnoręcznie.
 - **Atak i obrona nieumarłych** (są: Ostre zęby i Twarde czaszki): po 5 poziomów, każdy +8%, najwyżej +40%.
-- **Trumna Zbyszka:** weteran Zbyszek przechodzi do następnego runu. **[P]** Z czasem dostaje lepszy garnek na głowę.
+- **Trumna Zbyszka** (jest, 40 dusz): weteran Zbyszek przechodzi do następnego runu i rusza z władcą od początku.
+  **[P]** Za każdy przeżyty run (z co najmniej 20 pokonanymi) awansuje, od Świeżaka do Generała Garnka: +12% siły i zdrowia za
+  stopień. Gdy padnie, nie awansuje, ale wraca w następnym runie. Sam nie liczy się jako armia: nie kopie grobów i nie daje
+  drugiej szansy. Lepszy garnek na głowę może dojść później.
 - **[P] Zwierzyniec:** wskrzeszanie zwierząt.
 - **[P] Krawiec:** zszywa kilka trupów w jednego wielkiego.
 - **[P] Topielec:** wyciąga umarłych z bagien i jezior.
@@ -179,14 +193,15 @@ podbicia `BASE_LEVEL`; pilnuje tego CI.
 | **P1. Test hordy** ✅ | plac z murem, tłum i kupa trupów, licznik płynności | wiemy, ilu nieumarłych uciągnie telefon autora |
 | **P2. Walka** ✅ | władca, ciosy, jeden czar, ludzie, wskrzeszanie świeżych trupów, rozkazy | pierwsze 20 zombiaków bawi |
 | **P3. Mały run** ✅ | las z kawałkiem farmy, alarm, około 6 ulepszeń, Łowczy, druga szansa | da się wygrać i przegrać |
-| **P4. Mała krypta** (zrobiona, autor sprawdza) | dusze, Stare Kości, atak i obrona | po przegranej chce się kliknąć „jeszcze raz" |
+| **P4. Mała krypta** ✅ | dusze, Stare Kości, atak i obrona | po przegranej chce się kliknąć „jeszcze raz" |
+| **P5. Dalej niż las** (zrobiony, autor sprawdza) | farmy z dzwonami, Paladyn, brama między strefami, Zbyszek, skrót | druga strefa gra się inaczej niż las |
 
 P0 jest pierwszy, bo dzięki niemu każdy następny etap trafia na telefon jednym przyciskiem.
 Po P4 decydujemy, czy gra bawi i co zmienić, zanim zaczniemy robić więcej treści.
 
 ### Później
 
-Zbyszek i skróty, reszta stref i bossów, stolica, więcej władców **[P]**, pozostałe ulepszenia krypty, muzyka i szlif.
+Reszta stref i bossów, stolica, więcej władców **[P]**, pozostałe ulepszenia krypty, muzyka i szlif.
 
 ## 11. Największe ryzyka
 

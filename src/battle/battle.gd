@@ -1,8 +1,8 @@
 class_name Battle
 extends RefCounted
-## A small run, without a picture, so that tests can play it: the lord comes alone into the wood, gathers an army, chooses
-## upgrades, wakes the whole country (the alarm) and has to beat the Huntsman. BattleScene gives it the wishes of the
-## player and draws it.
+## One place of a run, without a picture, so that tests can play it: the lord gathers an army, chooses upgrades, wakes
+## the whole country (the alarm) and has to beat the boss. Then a gate opens; the next Battle takes over everything from
+## this one. BattleScene gives it the wishes of the player and draws it.
 
 enum Order { FOLLOW, CHARGE }
 
@@ -16,20 +16,33 @@ const ALARM_STEP := 20.0
 const PATROLS: Array[int] = [2, 3, 4, 5, 6]
 const PATROL_EVERY := 30.0
 ## No more people than this in one run.
-const MOST_PEOPLE := 150
+const MOST_PEOPLE := 230
 ## The second chance: how long he lies, what he pays and what he gets.
 const RISES_IN := 1.8
 const RISES_WITH := 60.0
+
+## Who starts in a farther place gets this many choices and this much room at once: less than he would have gathered on the way.
+const SHORTCUT_CHOICES := 2
+const SHORTCUT_ROOM := 8
+## With one place behind him he gets some breath.
+const REST := 40.0
+const GUARDS: Array[float] = [1.0, 1.3]
 
 var field: Field
 var lord := LordState.new()
 var horde: Horde
 var people: People
+var boss: Boss
+## The boss, when it is him; else null.
 var huntsman: Huntsman
+## The gate to the next place is open; the lord has gone through it.
+var gate_open := false
+var crossed := false
 var alarm := 0.0
 var alarm_grows := 1.0
 var alarm_level := 0
 var more_room := 0
+var start_room := 0
 ## What the player can choose now; the battle waits while it is not empty.
 var offer: Array[Upgrades.Id] = []
 ## The upgrades of this run and their levels, 1 to 5.
@@ -63,19 +76,25 @@ var _owed := 0
 var _will_rise: Dictionary[int, float] = {}
 var _wants := LordState.Doing.NOTHING
 var _done := false
+var _crypt: Dictionary[Crypt.Id, int] = {}
 
 
-## crypt = the levels of what was bought in the crypt.
-func _init(number := 1, crypt: Dictionary[Crypt.Id, int] = {}) -> void:
-	field = Field.new(number)
+## crypt = the levels of what was bought in the crypt; rank = the one of Zbyszek; before = the place he comes from.
+func _init(number := 1, crypt: Dictionary[Crypt.Id, int] = {}, place := Field.Place.WOOD, rank := 0, before: Battle = null) -> void:
+	field = Field.new(number, place)
+	_crypt = crypt
 	_rng.seed = number
 	lord.position = field.start
 	chests = field.chests.duplicate()
 	horde = Horde.new(field, 0, lord.position)
 	people = People.new(field)
+	people.strength = GUARDS[place]
+	for at: Vector2 in field.bells:
+		people.bells.append(Bell.new(at))
 	horde.foes = people
 	horde.bite = Crypt.ATTACK[crypt.get(Crypt.Id.ATTACK, 0)]
 	horde.hard = Crypt.DEFENCE[crypt.get(Crypt.Id.DEFENCE, 0)]
+	horde.veteran = Crypt.veteran_at(rank)
 	old_bones = crypt.get(Crypt.Id.OLD_BONES, 0) > 0
 	graves = field.graves.duplicate()
 	people.horde = horde
@@ -87,27 +106,82 @@ func _init(number := 1, crypt: Dictionary[Crypt.Id, int] = {}) -> void:
 				if field.surface(at.x, at.y) == 0.0:
 					people.settle(at, People.Kind.GUARD if n >= int(g[0]) else People.Kind.PEASANT)
 					break
-	huntsman = Huntsman.new(people, field.lair, number)
+	if place == Field.Place.WOOD:
+		huntsman = Huntsman.new(people, field.lair, number)
+		boss = huntsman
+	else:
+		boss = Paladin.new(people, field.lair)
+	if before:
+		_take_over(before)
+	else:
+		if place != Field.Place.WOOD:
+			_owed = SHORTCUT_CHOICES
+			start_room = SHORTCUT_ROOM
+		if crypt.get(Crypt.Id.ZBYSZEK, 0) > 0:
+			horde.raise(lord.position + Vector3(1.6, 0, 0.6), PI, 0.3, Horde.Kind.ZBYSZEK)
+
+
+## The same run in the next place.
+func next(number: int) -> Battle:
+	return Battle.new(number, _crypt, (field.place + 1) as Field.Place, 0, self)
+
+
+func _take_over(before: Battle) -> void:
+	levels = before.levels.duplicate()
+	for id: Upgrades.Id in levels:
+		_apply(id, levels[id] - 1)
+	lord.health = minf(maxf(before.lord.health, 0.0) + REST, LordState.HEALTH)
+	second_chance = before.second_chance
+	seconds = before.seconds
+	raised = before.raised
+	most = before.most
+	start_room = before.start_room
+	people.fallen = before.people.fallen
+	people.souls = before.people.souls
+	_choices = before._choices
+	_owed = before._owed
+	horde.veteran = before.horde.veteran
+	var old := before.horde
+	var n := 0
+	for i: int in old.count:
+		if old.alive[i] and not old.headless[i]:
+			var r := 0.62 * sqrt(n + 0.5)
+			n += 1
+			var at := Vector3(lord.position.x + r * cos(n * 2.4), 0.0, lord.position.z - 1.5 + minf(r * sin(n * 2.4), 5.0))
+			var me := horde.raise(at, PI, old.look[i], old.kind[i])
+			# they too are half rested
+			var full := horde.health[me]
+			horde.health[me] = lerpf(minf(old.health[i], full), full, 0.5)
 
 
 ## The two crowds know each other; without this they would stay in the memory for ever.
 func close() -> void:
 	horde.foes = null
 	people.horde = null
-	people.huntsman = null
+	people.boss = null
+	boss.people = null
 
 
 ## How many undead he can hold; it grows with every one of the living that falls.
 func limit() -> int:
-	return LIMIT + more_room + people.fallen / 2
+	return LIMIT + start_room + more_room + people.fallen / 2
+
+
+## The boss of this place has fallen.
+func cleared() -> bool:
+	return not boss.alive()
+
+
+func last_place() -> bool:
+	return field.place == Field.Place.size() - 1
 
 
 func won() -> bool:
-	return not huntsman.alive()
+	return cleared() and last_place()
 
 
 func lost() -> bool:
-	return lord.health <= 0.0 and rising <= 0.0 and not (second_chance and horde.alive_count > 0)
+	return lord.health <= 0.0 and rising <= 0.0 and not (second_chance and horde.recruits() > 0)
 
 
 func over() -> bool:
@@ -136,7 +210,7 @@ func bodies_in_reach() -> int:
 ## Old bones need somebody who digs them out: without an army they do not get up.
 func graves_in_reach() -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	if old_bones and horde.alive_count > 0:
+	if old_bones and horde.recruits() > 0:
 		for g: Vector2 in graves:
 			if near_grave(g):
 				out.append(g)
@@ -158,7 +232,10 @@ func advance(delta: float) -> void:
 			_lord(delta)
 		if lord.health <= 0.0:
 			_second_chance(delta)
-		_raise_alarm(delta)
+		if cleared():
+			_look_for_gate()
+		else:
+			_raise_alarm(delta)
 		_get_up_alone(delta)
 		_look_for_chests()
 		_look_for_choice()
@@ -166,10 +243,22 @@ func advance(delta: float) -> void:
 	horde.leader_ahead = lord.ahead()
 	thought_horde = horde.advance(delta)
 	thought_people = people.advance(delta)
-	huntsman.advance(delta, lord, horde)
+	boss.advance(delta, lord, horde)
+	for b: Bell in people.bells:
+		b.cool -= delta
 	people.noise += horde.booms * ALARM_BOOM
 	horde.booms = 0
 	most = maxi(most, horde.alive_count)
+
+
+## Nobody looks for him any more: time to raise everybody and to go on.
+func _look_for_gate() -> void:
+	if not gate_open:
+		gate_open = true
+		_owed += 1
+		events.append([&"gate", Vector3(field.gate.x, 0.0, field.gate.y)])
+	elif lord.health > 0.0 and field.gate.distance_to(Vector2(lord.position.x, lord.position.z)) < 1.5:
+		crossed = true
 
 
 func _raise_alarm(delta: float) -> void:
@@ -274,11 +363,11 @@ func _get_up_alone(delta: float) -> void:
 ## Once in a run half of the army falls apart and he stands up again. Without an army he does not.
 func _second_chance(delta: float) -> void:
 	if rising <= 0.0:
-		if second_chance and horde.alive_count > 0:
+		if second_chance and horde.recruits() > 0:
 			second_chance = false
 			rising = RISES_IN
 			lord.doing = LordState.Doing.NOTHING
-			paid = ceili(horde.alive_count * 0.5)
+			paid = ceili(horde.recruits() * 0.5)
 			horde.give(paid)
 			events.append([&"second", lord.position])
 		return
@@ -320,6 +409,7 @@ func _lord(delta: float) -> void:
 			match lord.doing:
 				LordState.Doing.STRIKE:
 					_hit(lord.strike_reach, 0.2, lord.strike_damage, 3.0, 2)
+					_hit_bells()
 				LordState.Doing.WAVE:
 					_hit(LordState.WAVE_REACH, 0.55, lord.wave_damage, 15.0, 9)
 					people.noise += ALARM_WAVE
@@ -354,6 +444,18 @@ func _face_nearest(within: float) -> void:
 	var who := people.nearest(lord.position.x, lord.position.z, within)
 	if who >= 0:
 		lord.yaw = atan2(people.x[who] - lord.position.x, people.z[who] - lord.position.z)
+		return
+	for b: Bell in people.bells:
+		if b.health > 0.0 and b.at.distance_to(Vector2(lord.position.x, lord.position.z)) < within:
+			lord.yaw = atan2(b.at.x - lord.position.x, b.at.y - lord.position.z)
+
+
+func _hit_bells() -> void:
+	for b: Bell in people.bells:
+		var to := b.at - Vector2(lord.position.x, lord.position.z)
+		if b.health > 0.0 and to.length() < lord.strike_reach + 0.6 and to.normalized().dot(lord.ahead()) > 0.2:
+			b.health -= lord.strike_damage
+			events.append([&"clang" if b.health > 0.0 else &"broken", Vector3(b.at.x, 2.2, b.at.y)])
 
 
 ## Everybody in front of him; wide = the least cosine of the angle.
@@ -367,13 +469,10 @@ func _hit(reach: float, wide: float, damage: float, push: float, stun: int) -> v
 
 
 func _strike_one(i: int, damage: float, push: float, stun: int) -> void:
-	if people.kind[i] == People.Kind.HUNTSMAN:
-		push *= 0.35
-		if stun >= 5:
-			huntsman.disturb()
-			stun = 3
-		else:
-			stun = 0
+	if i == boss.me:
+		boss.struck(stun >= 5)
+		push *= boss.moves()
+		stun = 3 if stun >= 5 else 0
 	elif people.kind[i] == People.Kind.GUARD and stun < 5:  # only the wave stops a guard who is about to strike
 		push *= 0.4
 		stun = 0

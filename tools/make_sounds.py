@@ -140,6 +140,12 @@ def battle():
     x = t(1.2)  # a chest, or something new learned
     save("chest", sum(np.sin(2 * np.pi * hz(n) * np.maximum(x - i * .09, 0)) * np.exp(-np.maximum(x - i * .09, 0) * 5) * (x > i * .09) for i, n in enumerate([62, 65, 69, 74])), .45)
 
+    x = t(2.0)  # a bell in a village
+    save("bell", sum(a * np.sin(2 * np.pi * 330 * f * x) * np.exp(-x * d) for f, a, d in [(.5, .5, 1.6), (1, 1, 2), (1.19, .6, 2.6), (1.5, .4, 3), (2, .7, 3.4), (2.74, .35, 5), (3.8, .2, 8)]) * np.minimum((2.0 - x) / .3, 1), .5)
+    x = t(.3)  # a blow against a shield
+    save("clang", sum(np.sin(2 * np.pi * f * x) for f in (1240, 1990, 2870, 3730)) * np.exp(-x * 20) + band(len(x), 1500, 7000) * np.exp(-x * 60), .35)
+    x = t(.7)  # a hammer into the ground
+    save("slam", np.tanh(3 * np.sin(2 * np.pi * (95 * x - 55 * x ** 2)) * np.exp(-x * 7)) + band(len(x), 80, 900) * np.exp(-x * 12), .7)
     x = t(.7)  # old bones put themselves together: a rattle of dry knocks
     save("skeleton", sum(np.sin(2 * np.pi * f * np.maximum(x - d, 0)) * np.exp(-np.maximum(x - d, 0) * 55) * (x > d)
                       for f, d in [(620, 0), (840, .07), (560, .13), (980, .2), (700, .25), (1150, .33), (640, .38), (900, .46), (1300, .5)]), .4)

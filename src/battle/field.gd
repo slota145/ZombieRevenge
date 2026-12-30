@@ -1,10 +1,13 @@
 class_name Field
 extends Arena
-## The world of a run: a wood with a farm in it, three pieces wide and five long, put together at random from Pieces.
-## The lord comes from the south; the Huntsman waits in the north. Houses and trees stand in the way; no walls yet.
+## One place of a run: the wood with a farm in it, or the farms; three pieces wide and five long, put together at random
+## from Pieces. The lord comes from the south; the boss waits in the north. Houses and trees stand in the way; no walls yet.
+
+enum Place { WOOD, FARMS }
 
 enum Zone { WOOD, FARM }
 
+const NAMES: Array[String] = ["Las", "Farmy"]
 const BLOCK := 0.5
 const PIECE := 30.0
 const COLUMNS := 3
@@ -21,6 +24,11 @@ var graves: Array[Vector2] = []
 var trees: Array[Vector2] = []
 var start := Vector3(0, 0, 69)
 var lair := Vector2(0, -60)
+var gate := Vector2(0, -72.5)
+var place := Place.WOOD
+var bells: Array[Vector2] = []
+## Vegetables, next to the grain.
+var beds: Array[Rect2] = []
 ## The zone of every piece, row by row from the south.
 var zones := PackedInt32Array()
 var _blocks := PackedFloat32Array()
@@ -28,8 +36,9 @@ var _wide_blocks := 0
 var _deep_blocks := 0
 
 
-func _init(number := 1) -> void:
+func _init(number := 1, which := Place.WOOD) -> void:
 	super(0.0)
+	place = which
 	half_wide = PIECE * COLUMNS * 0.5
 	near = PIECE * ROWS * 0.5
 	far = -near
@@ -38,7 +47,10 @@ func _init(number := 1) -> void:
 	_blocks.resize(_wide_blocks * _deep_blocks)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = number
-	_put_together(rng)
+	if place == Place.WOOD:
+		_put_together(rng)
+	else:
+		_put_farms_together(rng)
 	for h: Array in houses:
 		_block(h[0], h[1], h[2], h[3], 4.0)
 	for t: Array in things:
@@ -90,6 +102,32 @@ func _put_together(rng: RandomNumberGenerator) -> void:
 		chests.append(chest_places.pop_at(rng.randi() % chest_places.size()))
 
 
+## A bell in every row but the first and the last one.
+func _put_farms_together(rng: RandomNumberGenerator) -> void:
+	var easy := _shuffled(Pieces.EASY_FARM, rng)
+	var bell := _shuffled(Pieces.BELL, rng)
+	var farm := _shuffled(Pieces.FARM + Pieces.FARMLAND, rng)
+	var chest_places: Array[Vector2] = []
+	for row: int in ROWS:
+		var bell_at := rng.randi() % COLUMNS
+		for c: int in COLUMNS:
+			zones.append(Zone.FARM)
+			var piece: Dictionary
+			if row == 0:
+				piece = Pieces.START_FARMS if c == 1 else easy.pop_back()
+			elif row == ROWS - 1 and c == 1:
+				piece = Pieces.CHAPEL
+			elif row < ROWS - 1 and c == bell_at:
+				piece = bell.pop_back()
+			else:
+				piece = farm.pop_back()
+			var chest := _put(piece, middle_of(c, row), -1.0 if rng.randf() < 0.5 else 1.0)
+			if chest != Vector2.INF:
+				chest_places.append(chest)
+	for n: int in mini(3, chest_places.size()):
+		chests.append(chest_places.pop_at(rng.randi() % chest_places.size()))
+
+
 func _shuffled(what: Array[Dictionary], rng: RandomNumberGenerator) -> Array[Dictionary]:
 	var out: Array[Dictionary] = what.duplicate()
 	for i: int in range(out.size() - 1, 0, -1):
@@ -108,13 +146,17 @@ func _put(piece: Dictionary, at: Vector2, side: float) -> Vector2:
 		things.append([t[0], at.x + float(t[1]) * side, at.y + float(t[2]), t[3], t[4]])
 		if t[0] == &"grave" and float(t[3]) < 0.5:  # the big one is only a monument
 			graves.append(at + Vector2(float(t[1]) * side, float(t[2])))
+		if t[0] == &"bell":
+			bells.append(at + Vector2(float(t[1]) * side, float(t[2])))
 	for g: Array in piece["people"]:
 		groups.append([g[0], g[1], at.x + float(g[2]) * side, at.y + float(g[3]), g[4]])
-	if piece.has("grain"):
-		var r: Rect2 = piece["grain"]
+	for what: String in ["grain", "beds"]:
+		if not piece.has(what):
+			continue
+		var r: Rect2 = piece[what]
 		if side < 0.0:
 			r.position.x = -r.end.x
-		grain.append(Rect2(r.position + at, r.size))
+		(grain if what == "grain" else beds).append(Rect2(r.position + at, r.size))
 	var chest: Vector2 = piece.get("chest", Vector2.INF)
 	return Vector2(chest.x * side, chest.y) + at if chest != Vector2.INF else Vector2.INF
 
@@ -145,7 +187,7 @@ func _open_for_tree(at: Vector2) -> bool:
 	for c: Vector2 in chests:
 		if at.distance_to(c) < 3.0:
 			return false
-	for r: Rect2 in grain:
+	for r: Rect2 in grain + beds:
 		if r.grow(1.0).has_point(at):
 			return false
 	for other: Vector2 in trees:

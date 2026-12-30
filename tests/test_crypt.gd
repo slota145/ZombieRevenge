@@ -10,6 +10,7 @@ func run() -> void:
 	_saved()
 	_in_a_run()
 	_skeletons()
+	_zbyszek()
 	await _scene()
 	_empty()
 
@@ -86,6 +87,30 @@ func _skeletons() -> void:
 			check(b.horde.alive_count == 1 + there and b.graves.size() == many - there, "%d skeletons got up, every grave once" % there)
 			check(b.horde.kind[1] == Horde.Kind.SKELETON and b.horde._speed[1] > 0.0, "and they are skeletons")
 		b.close()
+
+
+func _zbyszek() -> void:
+	var level := {Crypt.Id.ZBYSZEK: 1, Crypt.Id.OLD_BONES: 1} as Dictionary[Crypt.Id, int]
+	var b := Battle.new(1, level, Field.Place.WOOD, 3)
+	var z := b.horde.zbyszek()
+	check(z >= 0 and is_equal_approx(b.horde.health[z], Horde.HEALTH[Horde.Kind.ZBYSZEK] * Crypt.veteran_at(3)), "Zbyszek comes along, stronger with every rank")
+	check(b.horde.recruits() == 0, "but he alone is no army: he digs no graves")
+	b.lord.hurt(1e6)
+	b.advance(1.0 / 60.0)
+	check(b.lost() and b.horde.zbyszek() >= 0, "and gives no second chance")
+	b.close()
+	check(Crypt.promote() and Crypt.rank == 1 and Crypt.numbers(Crypt.Id.ZBYSZEK, 1).contains(Crypt.RANKS[1]), "he is promoted")
+	for i: int in 20:
+		Crypt.promote()
+	check(Crypt.rank == Crypt.RANKS.size() - 1, "up to a general")
+	check(Crypt.farthest_start() == 0, "no shortcut at first")
+	Crypt.conquer(Field.Place.WOOD)
+	Crypt.start_next()
+	Crypt.forget()
+	Crypt.prepare()
+	check(Crypt.start == Field.Place.FARMS and Crypt.rank == Crypt.RANKS.size() - 1, "start and rank are saved")
+	Crypt.start_next()
+	check(Crypt.start == Field.Place.WOOD, "and back to the wood")
 
 
 func _with_graves(bought: bool) -> Battle:

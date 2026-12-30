@@ -23,8 +23,8 @@ func run() -> void:
 	var most := 0
 	for number: int in [1, 2, 3, 4]:
 		var b := _play(number, true, true)
-		print("      careful on map %d: %s, %s" % [number, "won" if b.won() else "lost", _story(b)])
-		won += int(b.won())
+		print("      careful on map %d: %s, %s" % [number, "won" if b.cleared() else "lost", _story(b)])
+		won += int(b.cleared())
 		most = maxi(most, b.most)
 		b.close()
 	check(won >= 1, "a careful lord can win a run (%d of 4)" % won)
@@ -38,7 +38,7 @@ func run() -> void:
 
 
 func _story(b: Battle) -> String:
-	return "%.0f s, health %.0f, alarm %.0f, Huntsman %.0f%%, second chance %s, upgrades %d (%s), army %d (most %d), raised %d, the living left %d" % [b.seconds, b.lord.health, b.alarm, b.huntsman.health() * 100.0, "left" if b.second_chance else "used", _sum(b.levels), _names(b.levels), b.horde.alive_count, b.most, b.raised, b.people.alive_count]
+	return "%.0f s, health %.0f, alarm %.0f, boss %.0f%%, second chance %s, upgrades %d (%s), army %d (most %d), raised %d, the living left %d" % [b.seconds, b.lord.health, b.alarm, b.boss.health() * 100.0, "left" if b.second_chance else "used", _sum(b.levels), _names(b.levels), b.horde.alive_count, b.most, b.raised, b.people.alive_count]
 
 
 func _parts() -> void:
@@ -88,7 +88,7 @@ func _parts() -> void:
 	b.close()
 	for i: int in w.people.count:
 		w.people.hurt(i, 1e6, 0.0, 0.0, 0.0)
-	check(w.won() and w.limit() == Battle.LIMIT + w.people.count / 2, "the Huntsman fallen: won, and the limit has grown to %d" % w.limit())
+	check(w.cleared() and w.limit() == Battle.LIMIT + w.people.count / 2, "the Huntsman fallen: won, and the limit has grown to %d" % w.limit())
 	w.close()
 
 
@@ -99,20 +99,20 @@ func _wait(b: Battle, seconds: float) -> void:
 
 ## careful: goes for the nearest peasants far from guards until he has some army, then for the Huntsman; raises: uses the
 ## dead. Whoever is not careful goes straight to the Huntsman.
-func _play(number: int, careful: bool, raises: bool, enough := 20) -> Battle:
-	var b := Battle.new(number)
+func _play(number: int, careful: bool, raises: bool, enough := 20, from: Battle = null) -> Battle:
+	var b := from if from else Battle.new(number)
 	_bodies.clear()
 	_step = Vector2(b.lord.position.x, b.lord.position.z)
 	var tick := 0
 	var hunting := false
-	while not b.over() and b.seconds < 1200.0:
+	while not b.over() and not b.cleared() and b.seconds < 1200.0:
 		tick += 1
 		if not b.offer.is_empty():
 			b.choose(b.offer[tick % b.offer.size()])
 		var at := Vector2(b.lord.position.x, b.lord.position.z)
 		var many := b.horde.alive_count
 		hunting = not careful or many >= enough or (hunting and many >= 8)
-		var goal := Vector2(b.people.x[b.huntsman.me], b.people.z[b.huntsman.me])
+		var goal := Vector2(b.people.x[b.boss.me], b.people.z[b.boss.me])
 		if not hunting and tick % 10 == 1:
 			_goal = _prey(b, at, many < 7)
 		if not hunting:
@@ -135,6 +135,8 @@ func _play(number: int, careful: bool, raises: bool, enough := 20) -> Battle:
 			b.order(Battle.Order.CHARGE if many >= 5 and distance < 14.0 else Battle.Order.FOLLOW)
 		if careful and b.lord.health < 45.0 and distance < 7.0 and many > 3:
 			b.way = at - Vector2(b.people.x[near], b.people.z[near])  # behind the horde
+		if b.boss.wide > 0.0 and at.distance_to(b.boss.spot) < b.boss.wide + 0.4:
+			b.way = at - b.boss.spot + Vector2(0.1, 0.0)  # out of the circle
 		b.advance(STEP)
 		if tick % 30 == 0 and many >= 8:
 			_measure(b)
@@ -164,7 +166,7 @@ func _prey(b: Battle, at: Vector2, afraid: bool) -> Vector2:
 	var best := 1e9
 	var out := at
 	for i: int in b.people.count:
-		if not b.people.alive[i] or b.people.kind[i] == People.Kind.HUNTSMAN or (afraid and b.people.kind[i] == People.Kind.GUARD):
+		if not b.people.alive[i] or b.people.kind[i] >= People.Kind.HUNTSMAN or (afraid and b.people.kind[i] == People.Kind.GUARD):
 			continue
 		var p := Vector2(b.people.x[i], b.people.z[i])
 		var d := at.distance_to(p)
@@ -393,26 +395,26 @@ func _the_huntsman() -> void:
 
 
 ## Many worlds: everywhere there is a way to everybody, and enough of them.
-func _worlds() -> void:
+func _worlds(place := Field.Place.WOOD) -> void:
 	var fewest := 1000
 	var blocked := 0
 	var chests := 10
 	var slowest := 0
 	for number: int in range(1, 31):
 		var t := Time.get_ticks_msec()
-		var f := Field.new(number)
+		var f := Field.new(number, place)
 		slowest = maxi(slowest, Time.get_ticks_msec() - t)
 		var many := 0
 		for g: Array in f.groups:
 			many += int(g[0]) + int(g[1])
 			if f.paths.get_id_path(f._open_square(Vector2(f.start.x, f.start.z)), f._open_square(Vector2(g[2], g[3]))).is_empty():
 				blocked += 1
-		for c: Vector2 in f.chests:
+		for c: Vector2 in f.chests + ([f.gate] as Array[Vector2]):
 			if f.paths.get_id_path(f._open_square(Vector2(f.start.x, f.start.z)), Vector2i(c.floor())).is_empty():
 				blocked += 1
 		fewest = mini(fewest, many)
 		chests = mini(chests, f.chests.size())
-	check(blocked == 0, "30 maps: everybody and every chest can be reached")
+	check(blocked == 0, "30 maps (%s): everybody, every chest and the gate can be reached" % Field.NAMES[place])
 	check(fewest >= 35 and chests >= 2, "at least %d people and %d chests" % [fewest, chests])
 	print("      a map takes at most %d ms" % slowest)
 

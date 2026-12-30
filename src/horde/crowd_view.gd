@@ -3,12 +3,12 @@ extends MultiMeshInstance3D
 ## Draws a whole Crowd at once: one mesh, one draw call, one shader (crowd.gdshader).
 
 enum Bone { BODY, HEAD, ARM_L, ARM_R, LEG_L, LEG_R }
-## From BONE on: the colours of FIXED. HOOD and BOW are for the Huntsman, POT is for Zbyszek, RIBS for skeletons, HELMET to STEEL for guards, STRAW for some peasants.
-enum Tint { SKIN = 0, SKIN_DARK = 1, SHIRT = 2, SHIRT_DARK = 3, TROUSERS = 4, BONE = 9, DARK, EYE, SHOE, HAIR, POT, HELMET, TABARD, WOOD, STEEL, STRAW, HOOD, BOW, RIBS }
+## From BONE on: the colours of FIXED. HOOD and BOW are for the Huntsman, PLATE and GOLD for the Paladin, POT is for Zbyszek, RIBS for skeletons, HELMET to STEEL for guards, STRAW for some peasants.
+enum Tint { SKIN = 0, SKIN_DARK = 1, SHIRT = 2, SHIRT_DARK = 3, TROUSERS = 4, BONE = 9, DARK, EYE, SHOE, HAIR, POT, HELMET, TABARD, WOOD, STEEL, STRAW, HOOD, BOW, RIBS, PLATE, GOLD }
 
 const SHADER := preload("res://assets/shaders/crowd.gdshader")
 const FIXED: Array[Color] = [MenuFigures.BONE, Color("#21171b"), Color("#f1eed6"), Color("#3a2a20"), Color("#3b2c22"), Color("#6b747d"),
-	Color("#8d959e"), Color("#9c3434"), Color("#7a5a3a"), Color("#c3c9cf"), Color("#d8b45c"), Color("#3f6b3a"), Color("#8a6236"), Color("#d9d2b8")]
+	Color("#8d959e"), Color("#9c3434"), Color("#7a5a3a"), Color("#c3c9cf"), Color("#d8b45c"), Color("#3f6b3a"), Color("#8a6236"), Color("#d9d2b8"), Color("#b9c2cc"), Color("#e0b045")]
 const LIVING_SKINS: Array[Color] = [Color("#e8b995"), Color("#d9a27c"), Color("#f0c8a6"), Color("#b98460")]
 
 static var _meshes: Dictionary[bool, ArrayMesh] = {}
@@ -127,6 +127,22 @@ static func body(of_the_living := false) -> ArrayMesh:
 			[Bone.ARM_L, Tint.BOW, Vector3(-0.3, 0.68, -0.45), Vector3(0.06, 0.07, 0.3)],
 			[Bone.ARM_L, Tint.BOW, Vector3(-0.3, 0.76, 0.66), Vector3(0.05, 0.12, 0.16)],
 			[Bone.ARM_L, Tint.BOW, Vector3(-0.3, 0.76, -0.66), Vector3(0.05, 0.12, 0.16)],
+			[Bone.HEAD, Tint.PLATE, Vector3(0, 1.51, 0.02), Vector3(0.5, 0.54, 0.52)],
+			[Bone.HEAD, Tint.GOLD, Vector3(0, 1.8, -0.02), Vector3(0.1, 0.14, 0.5)],
+			[Bone.HEAD, Tint.GOLD, Vector3(0, 1.5, 0.29), Vector3(0.07, 0.4, 0.03)],
+			[Bone.HEAD, Tint.GOLD, Vector3(0, 1.56, 0.29), Vector3(0.4, 0.07, 0.03)],
+			[Bone.BODY, Tint.PLATE, Vector3(0, 1.02, 0), Vector3(0.62, 0.5, 0.4)],
+			[Bone.BODY, Tint.GOLD, Vector3(0, 0.74, 0), Vector3(0.6, 0.09, 0.4)],
+			[Bone.BODY, Tint.GOLD, Vector3(0, 1.05, 0.21), Vector3(0.09, 0.34, 0.03)],
+			[Bone.BODY, Tint.GOLD, Vector3(0, 1.1, 0.21), Vector3(0.28, 0.09, 0.03)],
+			[Bone.BODY, Tint.PLATE, Vector3(0, 0.55, 0), Vector3(0.5, 0.3, 0.32)],
+			[Bone.ARM_L, Tint.PLATE, Vector3(-0.38, 1.17, 0), Vector3(0.28, 0.22, 0.32)],
+			[Bone.ARM_L, Tint.PLATE, Vector3(-0.36, 0.72, 0.2), Vector3(0.56, 0.8, 0.09)],
+			[Bone.ARM_L, Tint.GOLD, Vector3(-0.36, 0.72, 0.255), Vector3(0.1, 0.6, 0.03)],
+			[Bone.ARM_L, Tint.GOLD, Vector3(-0.36, 0.82, 0.255), Vector3(0.42, 0.1, 0.03)],
+			[Bone.ARM_R, Tint.PLATE, Vector3(0.38, 1.17, 0), Vector3(0.28, 0.22, 0.32)],
+			[Bone.ARM_R, Tint.GOLD, Vector3(0.32, 0.68, 0.45), Vector3(0.07, 0.07, 1.2)],
+			[Bone.ARM_R, Tint.PLATE, Vector3(0.32, 0.68, 1.05), Vector3(0.34, 0.6, 0.34)],
 			[Bone.ARM_R, Tint.STEEL, Vector3(0.3, 0.74, 1.32), Vector3(0.1, 0.05, 0.28)],
 		])
 	else:
