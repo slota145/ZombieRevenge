@@ -233,8 +233,8 @@ class Lord:
 		light.light_color = MenuFigures.SOUL
 		light.omni_range = 7.0
 		light.omni_attenuation = 1.2
-		light.position = Vector3(0, 0.1, 0.35)
-		soul.add_child(light)
+		light.position = Vector3(0, 1.46, 0.45)
+		staff.add_child(light)  # not to the soul: that one turns around
 		for i: int in 5:
 			var long_cape := 1.5 - (i % 2) * 0.16
 			_cape.append(MenuFigures.part(self, Vector3(-0.4 + i * 0.2, 1.7, -0.26), [[Vector3(0, -long_cape * 0.5, 0), Vector3(0.2, long_cape, 0.06), cape.darkened(0.12 * (i % 2))]], mat))
