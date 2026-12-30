@@ -143,7 +143,7 @@ podbicia `BASE_LEVEL`; pilnuje tego CI.
 | Etap | Co powstaje | Kiedy gotowe |
 |---|---|---|
 | **P0. Szkielet** ✅ | projekt, menu główne, aktualizacje, wersje na PC i Androida | gra na telefonie aktualizuje się z menu |
-| **P1. Test hordy** (gra gotowa, czekamy na pomiar) | plac z murem, tłum i kupa trupów, licznik płynności | wiemy, ilu nieumarłych uciągnie telefon autora |
+| **P1. Test hordy** ✅ | plac z murem, tłum i kupa trupów, licznik płynności | wiemy, ilu nieumarłych uciągnie telefon autora |
 | **P2. Walka** | władca, ciosy, jeden czar, ludzie, wskrzeszanie świeżych trupów, rozkazy | pierwsze 20 zombiaków bawi |
 | **P3. Mały run** | las z kawałkiem farmy, alarm, około 6 ulepszeń, Łowczy, druga szansa | da się wygrać i przegrać |
 | **P4. Mała krypta** | dusze, Stare Kości, atak i obrona | po przegranej chce się kliknąć „jeszcze raz" |
@@ -157,8 +157,9 @@ Zbyszek i skróty, reszta stref i bossów, stolica, więcej władców **[P]**, p
 
 ## 11. Największe ryzyka
 
-1. **Telefon i wielka horda.** Celujemy w kilkuset nieumarłych, ale to zgadywanka do czasu P1.
-2. **Kupa trupów** może wyglądać sztucznie albo się zacinać. Sprawdzamy w P1.
+1. **Telefon i wielka horda.** Zmierzone w P1 na Galaxy S25 Ultra (Adreno 830, z cieniami): 1500 nieumarłych, 119 kl./s,
+   mózg hordy 1,7 ms. To jeden z najmocniejszych telefonów, słabszych nie sprawdziliśmy. Walka i ludzie też będą kosztować.
+2. **Kupa trupów** działa (P1). Do sprawdzenia: jak wypadnie, gdy obrońcy zaczną ją rozwalać.
 3. **Kula śniegowa:** duża armia wygrywa sama. Pilnują tego limit, alarm i silni przeciwnicy.
 4. **Za silny władca** i armia jest zbędna, za słaby i start jest nudny. Sprawdzamy w P2.
 5. **Za dużo treści.** Nowe strefy dopiero wtedy, gdy las bawi.

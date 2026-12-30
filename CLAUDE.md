@@ -61,5 +61,5 @@
 
 ## Stan
 
-P0 zrobione. P1 (test hordy pod przyciskiem „Graj”) jest w grze; czekamy na wynik „Zmierz” z telefonu autora, od niego zależy
-wielkość hordy. Potem P2, walka. Zacznij go, gdy autor da znać.
+P0 i P1 zrobione. Telefon autora (Galaxy S25 Ultra) ciągnie 1500 zombiaków w 119 kl./s z cieniami; słabszych telefonów nie
+sprawdziliśmy. Następny etap: P2, walka. Zacznij go, gdy autor da znać.

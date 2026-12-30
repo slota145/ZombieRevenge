@@ -32,6 +32,7 @@ var _wall_label := UiStyle.label("", 20)
 var _shadows := UiStyle.button("", 19, Vector2(0, 50))
 var _fps := UiStyle.label("", 30)
 var _numbers := UiStyle.label("", 19, UiStyle.FADED)
+var _corner := VBoxContainer.new()
 var _groan := AudioStreamPlayer.new()
 var _brain := 0.0
 var _said := 0.0
@@ -97,17 +98,16 @@ func _build_ui() -> void:
 	order.pressed.connect(give_order)
 	UiStyle.shine(order)
 
-	var corner := VBoxContainer.new()
-	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	corner.add_theme_constant_override("separation", -2)
-	_ui.add_child(corner)
-	corner.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	corner.position = Vector2(margin, 78)
+	_corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_corner.add_theme_constant_override("separation", -2)
+	_ui.add_child(_corner)
+	_corner.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_corner.position = Vector2(margin, 78)
 	for l: Label in [_fps, _numbers]:
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 		l.add_theme_constant_override("outline_size", 6)
-		corner.add_child(l)
-	_bar.resized.connect(func() -> void: corner.position.y = _bar.position.y + _bar.size.y + 8.0)
+		_corner.add_child(l)
+	_bar.resized.connect(func() -> void: _corner.position.y = _bar.position.y + _bar.size.y + 8.0)
 
 
 func _small(text: String, action: Callable) -> Button:
@@ -247,9 +247,7 @@ func start_measure() -> void:
 		return
 	measure = HordeMeasure.new()
 	_measure_time = 0.0
-	_bar.visible = false
-	order.visible = false
-	stick.visible = false
+	_show_controls(false)
 	_start(measure.count(), 4.5)
 
 
@@ -265,10 +263,15 @@ func _measure_step(delta: float, brain: float) -> void:
 
 func _stop_measure() -> void:
 	measure = null
-	_bar.visible = true
-	order.visible = true
-	stick.visible = true
+	_show_controls(results == null)
+	_corner.visible = results == null
+	_said = 0.0
 	restart()
+
+
+func _show_controls(on: bool) -> void:
+	for c: Control in [_bar, order, stick]:
+		c.visible = on
 
 
 func _show_results(m: HordeMeasure) -> void:
@@ -306,6 +309,8 @@ func close_results() -> void:
 	if results:
 		results.queue_free()
 		results = null
+		_show_controls(true)
+		_corner.visible = true
 
 
 func go_back() -> void:

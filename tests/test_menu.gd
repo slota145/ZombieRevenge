@@ -59,8 +59,9 @@ func run() -> void:
 		if i % 20 == 0:
 			await process_frame
 	check(game.results != null and game.horde.count == 50, "the measurement ends with its results and the horde from before")
+	check(not game.order.is_visible_in_tree() and not game._numbers.is_visible_in_tree(), "nothing else on the screen with the results")
 	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	check(game.results == null, "the back button closes the results")
+	check(game.results == null and game.order.is_visible_in_tree() and game._numbers.is_visible_in_tree(), "the back button closes the results")
 	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await wait_frames(4)
 	check(current_scene.name == "MainMenu", "and then goes to the menu")
