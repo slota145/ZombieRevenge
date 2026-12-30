@@ -120,6 +120,13 @@ strzały naraz.
 - W P3 są też: Dłuższy kostur, Echo dusz, Szeroki gest, Grobowe espresso, Grube kości, Większe stado i Filcowe kapcie.
 - Wybór jest po 3, 8, 14, 21, 29, 38, 48 i 60 pokonanych oraz ze skrzyń. Bitwa wtedy czeka.
 
+**Pomysły autora po P3 (jeszcze niezrobione):**
+- Wybór zostaje tak częsty jak teraz, ale ulepszenia mają 5 poziomów: pierwszy słabszy niż obecnie, piąty dużo mocniejszy.
+- Rzadkość ulepszeń, każda w innym kolorze.
+- Mróz: obrażenia dla wrogów blisko hordy.
+- Pokonani sami wstają jako zombiaki (rzadkie). To wyjątek od zasady, że trupy same nie wstają.
+- Wrogowie nie uciekają.
+
 ### W krypcie (na stałe, za dusze)
 
 - **Stare Kości:** wskrzeszanie szkieletów z cmentarzy.
