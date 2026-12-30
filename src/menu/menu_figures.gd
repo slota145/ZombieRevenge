@@ -169,12 +169,22 @@ class Lord:
 	var arm: Node3D
 	var soul: MeshInstance3D
 	var light := OmniLight3D.new()
+	## What he does, as in LordState.Doing, and how far he is with it; in the menu nothing.
+	var doing := 0
+	var progress := 0.0
+	var side := 1.0
+	var moving := 0.0
+	var flash := 0.0
+	## 0..1: falls apart.
+	var fallen := 0.0
 	var _cape: Array[Node3D] = []
 	var _chest: Node3D
+	var _material := MenuFigures.solid()
 	var _time := 0.0
 
 	func _init() -> void:
-		var mat := MenuFigures.solid()
+		var mat := _material
+		mat.emission = Color.WHITE
 		var glow := MenuFigures.glowing(MenuFigures.SOUL)
 		var robe := Color("#2c2638")
 		var dark := Color("#1d1926")
@@ -248,5 +258,33 @@ class Lord:
 		soul.rotation.y = _time * 1.2
 		light.light_energy = 1.3 + sin(_time * 5.0) * 0.12 + sin(_time * 8.3) * 0.1
 		for i: int in _cape.size():
-			_cape[i].rotation.x = 0.16 + sin(_time * 1.6 + i * 0.7) * 0.07
+			_cape[i].rotation.x = 0.16 + moving * 0.45 + sin(_time * 1.6 + i * 0.7) * 0.07
 			_cape[i].rotation.z = (i - 2) * 0.05
+		_act()
+
+	func _act() -> void:
+		_material.emission_enabled = flash > 0.0
+		_material.emission_energy_multiplier = flash * 0.8
+		arm.rotation.x = 0.0
+		arm.rotation.y = 0.0
+		arm.position.y = 1.62
+		match doing:
+			1:  # the staff goes around, from one side to the other
+				var back := smoothstep(0.0, 0.3, progress) * (1.0 - smoothstep(0.75, 1.0, progress))
+				arm.rotation.x = 1.15 * back
+				arm.rotation.y = side * lerpf(-1.5, 1.4, smoothstep(0.25, 0.7, progress)) * back
+				rotation.y += arm.rotation.y * 0.35
+			2:  # pushes the staff ahead
+				arm.rotation.x = 0.7 * smoothstep(0.2, 0.45, progress) * (1.0 - smoothstep(0.7, 1.0, progress)) - 0.4 * smoothstep(0.0, 0.2, progress) * (1.0 - smoothstep(0.2, 0.45, progress))
+				light.light_energy += 4.0 * sin(progress * PI)
+			3:  # lifts it up
+				arm.position.y = 1.62 + 0.45 * sin(progress * PI)
+				light.light_energy += 5.0 * sin(progress * PI)
+		if fallen > 0.0:
+			rotation.x = -1.45 * fallen * fallen
+			head.position = Vector3(0.5 * fallen, 1.8, 0.04 + 0.5 * fallen)
+			head.rotation.z = fallen * 5.0
+			light.light_energy *= 1.0 - fallen
+			soul.scale = Vector3.ONE * maxf(1.0 - fallen, 0.01)
+		else:
+			position.y += absf(sin(_time * 7.0)) * 0.06 * moving

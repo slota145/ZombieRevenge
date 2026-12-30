@@ -1,0 +1,163 @@
+class_name CrowdView
+extends MultiMeshInstance3D
+## Draws a whole Crowd at once: one mesh, one draw call, one shader (crowd.gdshader).
+
+enum Bone { BODY, HEAD, ARM_L, ARM_R, LEG_L, LEG_R }
+## From BONE on: the colours of FIXED. POT is for Zbyszek, HELMET to STEEL for guards, STRAW for some peasants.
+enum Tint { SKIN = 0, SKIN_DARK = 1, SHIRT = 2, SHIRT_DARK = 3, TROUSERS = 4, BONE = 9, DARK, EYE, SHOE, HAIR, POT, HELMET, TABARD, WOOD, STEEL, STRAW }
+
+const SHADER := preload("res://assets/shaders/crowd.gdshader")
+const FIXED: Array[Color] = [MenuFigures.BONE, Color("#21171b"), Color("#f1eed6"), Color("#3a2a20"), Color("#3b2c22"), Color("#6b747d"),
+	Color("#8d959e"), Color("#9c3434"), Color("#7a5a3a"), Color("#c3c9cf"), Color("#d8b45c")]
+const LIVING_SKINS: Array[Color] = [Color("#e8b995"), Color("#d9a27c"), Color("#f0c8a6"), Color("#b98460")]
+
+static var _meshes: Dictionary[bool, ArrayMesh] = {}
+
+var crowd: Crowd
+var living := false
+var _material := ShaderMaterial.new()
+
+
+func _init(of_the_living := false) -> void:
+	living = of_the_living
+	_material.shader = SHADER
+	_material.set_shader_parameter("living", living)
+	_material.set_shader_parameter("period", Crowd.PERIOD)
+	_material.set_shader_parameter("skins", PackedColorArray(LIVING_SKINS if living else MenuFigures.SKINS))
+	_material.set_shader_parameter("shirts", PackedColorArray(MenuFigures.SHIRTS))
+	_material.set_shader_parameter("trousers", PackedColorArray(MenuFigures.TROUSERS))
+	_material.set_shader_parameter("fixed_colors", PackedColorArray(FIXED))
+	material_override = _material
+
+
+## room = how many bodies there can ever be.
+func show_crowd(what: Crowd, room := 0) -> void:
+	crowd = what
+	var a := crowd.arena
+	# the shader moves them, so the engine cannot know where they are
+	custom_aabb = AABB(Vector3(-a.half_wide - 2.0, -1.0, a.far - 2.0), Vector3(a.half_wide * 2.0 + 4.0, 14.0, a.near - a.far + 4.0))
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.use_colors = true
+	m.use_custom_data = true
+	m.mesh = body(living)
+	m.instance_count = maxi(room, crowd.count)
+	m.visible_instance_count = crowd.count
+	multimesh = m
+	for i: int in crowd.count:
+		_write(i)
+	crowd.fresh.clear()
+	_material.set_shader_parameter("slice_start", crowd.slice_start)
+	_material.set_shader_parameter("now", crowd.clock)
+
+
+## After Crowd.advance(): the slices that thought get their new places.
+func update(thought: PackedInt32Array) -> void:
+	if crowd.count > multimesh.visible_instance_count:
+		multimesh.visible_instance_count = mini(crowd.count, multimesh.instance_count)
+	for slice: int in thought:
+		for i: int in range(slice, crowd.count, Crowd.SLICES):
+			_write(i)
+	for i: int in crowd.fresh:
+		_write(i)
+	crowd.fresh.clear()
+	if not thought.is_empty():
+		_material.set_shader_parameter("slice_start", crowd.slice_start)
+	_material.set_shader_parameter("now", crowd.clock)
+
+
+## The dead within this circle shine; reach 0 = nobody.
+func show_reach(at: Vector3, reach: float) -> void:
+	_material.set_shader_parameter("raise_at", Vector4(at.x, at.y, at.z, reach))
+
+
+func _write(i: int) -> void:
+	var m := multimesh
+	var c := crowd
+	var at := Vector3(c.x[i], c.y[i], c.z[i])
+	var gone := living and c.state[i] == People.State.GONE or not living and c.state[i] == Horde.State.GONE
+	m.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO) if gone else Basis.IDENTITY, at))
+	var act := c.act[i]
+	m.set_instance_color(i, Color(c.kind[i] + minf(c.look[i], 0.999), c.gait[i] + (2.0 if c.flash[i] else 0.0),
+		act + minf(c.pose[i] if act == Crowd.Act.NONE else c.progress[i], 0.999), fposmod(c.yaw[i], TAU) / TAU))
+	m.set_instance_custom_data(i, Color(c.old_x[i] - at.x, c.old_y[i] - at.y, c.old_z[i] - at.z, angle_difference(c.yaw[i], c.old_yaw[i])))
+
+
+## The figure, about 1.7 m tall, looking to +z; the zombie is the same as in the menu, with fewer boxes.
+static func body(of_the_living := false) -> ArrayMesh:
+	if _meshes.has(of_the_living):
+		return _meshes[of_the_living]
+	# [bone, tint, centre, size]
+	var parts: Array[Array] = [
+		[Bone.BODY, Tint.SHIRT, Vector3(0, 0.97, 0), Vector3(0.46, 0.54, 0.26)],
+		[Bone.HEAD, Tint.SKIN, Vector3(0, 1.46, 0.03), Vector3(0.4, 0.44, 0.38)],
+		[Bone.HEAD, Tint.HAIR, Vector3(-0.02, 1.71, 0.0), Vector3(0.36, 0.08, 0.34)],
+		[Bone.HEAD, Tint.HELMET, Vector3(0, 1.69, 0.02), Vector3(0.46, 0.2, 0.44)],
+		[Bone.HEAD, Tint.HELMET, Vector3(0, 1.6, 0.03), Vector3(0.56, 0.05, 0.56)],
+		[Bone.BODY, Tint.TABARD, Vector3(0, 0.9, 0), Vector3(0.34, 0.6, 0.3)],
+		[Bone.LEG_L, Tint.TROUSERS, Vector3(-0.12, 0.42, 0), Vector3(0.18, 0.6, 0.2)],
+		[Bone.LEG_R, Tint.TROUSERS, Vector3(0.12, 0.42, 0), Vector3(0.18, 0.6, 0.2)],
+		[Bone.LEG_R, Tint.SHOE, Vector3(0.12, 0.07, 0.04), Vector3(0.17, 0.14, 0.28)],
+	]
+	if of_the_living:
+		parts.append_array([
+			[Bone.HEAD, Tint.EYE, Vector3(-0.09, 1.5, 0.22), Vector3(0.09, 0.1, 0.03)],
+			[Bone.HEAD, Tint.EYE, Vector3(0.09, 1.5, 0.22), Vector3(0.09, 0.1, 0.03)],
+			[Bone.HEAD, Tint.DARK, Vector3(-0.08, 1.5, 0.24), Vector3(0.045, 0.06, 0.02)],
+			[Bone.HEAD, Tint.DARK, Vector3(0.08, 1.5, 0.24), Vector3(0.045, 0.06, 0.02)],
+			[Bone.HEAD, Tint.SKIN_DARK, Vector3(0, 1.41, 0.23), Vector3(0.08, 0.08, 0.05)],
+			[Bone.HEAD, Tint.STRAW, Vector3(0, 1.68, 0.02), Vector3(0.7, 0.05, 0.68)],
+			[Bone.HEAD, Tint.STRAW, Vector3(0, 1.75, 0.02), Vector3(0.4, 0.13, 0.38)],
+			[Bone.LEG_L, Tint.SHOE, Vector3(-0.12, 0.07, 0.04), Vector3(0.17, 0.14, 0.28)],
+			[Bone.ARM_L, Tint.SHIRT_DARK, Vector3(-0.3, 1.05, 0), Vector3(0.14, 0.3, 0.17)],
+			[Bone.ARM_L, Tint.SKIN, Vector3(-0.3, 0.78, 0), Vector3(0.12, 0.26, 0.13)],
+			[Bone.ARM_R, Tint.SHIRT_DARK, Vector3(0.3, 1.05, 0), Vector3(0.14, 0.3, 0.17)],
+			[Bone.ARM_R, Tint.SKIN, Vector3(0.3, 0.78, 0), Vector3(0.12, 0.26, 0.13)],
+			[Bone.ARM_R, Tint.WOOD, Vector3(0.3, 0.74, 0.35), Vector3(0.06, 0.06, 1.7)],
+			[Bone.ARM_R, Tint.STEEL, Vector3(0.3, 0.74, 1.32), Vector3(0.1, 0.05, 0.28)],
+		])
+	else:
+		parts.append_array([
+			[Bone.BODY, Tint.BONE, Vector3(0.12, 0.92, 0.155), Vector3(0.13, 0.1, 0.03)],
+			[Bone.HEAD, Tint.DARK, Vector3(0, 1.34, 0.22), Vector3(0.22, 0.08, 0.02)],
+			[Bone.HEAD, Tint.EYE, Vector3(-0.1, 1.51, 0.22), Vector3(0.13, 0.13, 0.03)],
+			[Bone.HEAD, Tint.EYE, Vector3(0.1, 1.5, 0.22), Vector3(0.09, 0.09, 0.03)],
+			[Bone.HEAD, Tint.DARK, Vector3(-0.08, 1.49, 0.24), Vector3(0.045, 0.045, 0.02)],
+			[Bone.HEAD, Tint.DARK, Vector3(0.115, 1.515, 0.24), Vector3(0.035, 0.035, 0.02)],
+			[Bone.HEAD, Tint.POT, Vector3(0, 1.75, 0.03), Vector3(0.46, 0.26, 0.44)],
+			[Bone.HEAD, Tint.POT, Vector3(0, 1.64, 0.03), Vector3(0.7, 0.05, 0.5)],
+			[Bone.LEG_L, Tint.SKIN_DARK, Vector3(-0.12, 0.07, 0.04), Vector3(0.17, 0.14, 0.28)],
+			[Bone.ARM_L, Tint.SHIRT_DARK, Vector3(-0.3, 1.15, 0.1), Vector3(0.14, 0.16, 0.3)],
+			[Bone.ARM_L, Tint.SKIN, Vector3(-0.3, 1.14, 0.41), Vector3(0.11, 0.11, 0.34)],
+			[Bone.ARM_R, Tint.SHIRT_DARK, Vector3(0.3, 1.15, 0.1), Vector3(0.14, 0.16, 0.3)],
+			[Bone.ARM_R, Tint.SKIN, Vector3(0.3, 1.14, 0.41), Vector3(0.11, 0.11, 0.34)],
+		])
+	var b := MeshBuilder.new()
+	var uv := PackedVector2Array()
+	var joints := PackedVector2Array()
+	for part: Array in parts:
+		var from := b.vertices.size()
+		var half: Vector3 = (part[3] as Vector3) * 0.5
+		b.box((part[2] as Vector3) - half, (part[2] as Vector3) + half, Color.WHITE, true)
+		var joint := Vector2.ZERO
+		match int(part[0]):
+			Bone.HEAD:
+				joint = Vector2(1.24, 0.0)
+			Bone.ARM_L, Bone.ARM_R:
+				joint = Vector2(1.15, 0.0)
+			Bone.LEG_L, Bone.LEG_R:
+				joint = Vector2(0.72, 0.0)
+		for i: int in b.vertices.size() - from:
+			uv.append(Vector2(part[0], part[1]))
+			joints.append(joint)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = b.vertices
+	arrays[Mesh.ARRAY_NORMAL] = b.normals
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = joints
+	arrays[Mesh.ARRAY_INDEX] = b.indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_meshes[of_the_living] = mesh
+	return mesh

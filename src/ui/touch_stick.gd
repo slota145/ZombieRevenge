@@ -10,6 +10,11 @@ var _finger := -1
 var _middle := Vector2.ZERO
 
 
+## A phone, or a computer that pretends to be one (for tests and pictures): -- --touch
+static func on_phone() -> bool:
+	return OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
+
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -18,7 +23,7 @@ func _init() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
-		if touch.pressed and _finger < 0 and touch.position.x < size.x * 0.5:
+		if touch.pressed and _finger < 0 and is_visible_in_tree() and touch.position.x < size.x * 0.5:
 			_finger = touch.index
 			_middle = touch.position
 			queue_redraw()
@@ -33,6 +38,13 @@ func _input(event: InputEvent) -> void:
 		_finger = -1
 		value = Vector2.ZERO
 		queue_redraw()
+
+
+## The stick and the keys together.
+func wish() -> Vector2:
+	var out := value if value.length() > 0.12 else Vector2.ZERO
+	out += Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+	return (out + Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")).limit_length(1.0)
 
 
 func _draw() -> void:

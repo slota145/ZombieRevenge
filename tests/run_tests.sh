@@ -16,7 +16,7 @@ echo "Importing resources..."
 run_one() {
     local name="$1" args=()
     [[ "$name" == "test_updater.gd" ]] && args=(-- --with-updates)
-    timeout 180 "$godot" --headless --path "$project" -s "res://tests/$name" "${args[@]}" >"$out/$name.txt" 2>&1
+    timeout 180 "$godot" --headless --path "$project" -s "res://tests/$name" -- --touch "${args[@]}" >"$out/$name.txt" 2>&1
     echo $? >"$out/$name.code"
 }
 export -f run_one

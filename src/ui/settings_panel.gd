@@ -1,6 +1,6 @@
 class_name SettingsPanel
 extends MenuPanel
-## Settings: how loud everything is.
+## Settings: how loud everything is, and the test of the horde (stage P1).
 
 const NAMES: Dictionary[StringName, String] = {
 	SoundSettings.ALL: "Wszystkie dźwięki",
@@ -35,6 +35,9 @@ func _init() -> void:
 			percent.text = "%d%%" % roundi(value))
 		column.add_child(row)
 		sliders[bus] = slider
+	var test := UiStyle.button("Test hordy i wydajności", 20, Vector2(0, 50))
+	test.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/horde_test.tscn"))
+	column.add_child(test)
 	tree_exiting.connect(SoundSettings.save)
 
 

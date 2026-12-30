@@ -41,7 +41,17 @@ func run() -> void:
 
 	menu.play.pressed.emit()
 	await wait_frames(4)
-	check(current_scene.name == "HordeTest", "Graj starts the test of the horde")
+	check(current_scene.name == "Battle", "Graj starts the battle")
+	current_scene.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await wait_frames(4)
+	check(current_scene.name == "MainMenu", "the back button goes to the menu")
+	current_scene.settings.pressed.emit()
+	await wait_frames(2)
+	for b: Node in current_scene.panel.column.get_children():
+		if b is Button and (b as Button).text.begins_with("Test hordy"):
+			(b as Button).pressed.emit()
+	await wait_frames(4)
+	check(current_scene.name == "HordeTest", "the test of the horde is in the settings")
 	var game: Node = current_scene
 	game.set_count(1)
 	game.set_wall(0)

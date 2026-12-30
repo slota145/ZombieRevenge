@@ -1,0 +1,163 @@
+shader_type spatial;
+// One body of a crowd: an undead or one of the living. CrowdView writes a body only when it thinks (every Crowd.PERIOD);
+// in between this shader moves it from its old place to the new one and swings its limbs.
+// Mesh: UV.x = bone (0 body, 1 head, 2-3 arms, 4-5 legs), UV.y = colour (CrowdView.Tint), UV2 = height and depth of the joint.
+// COLOR = (kind + look 0..1, gait + 2 when just hit, act + its progress or pose, yaw / TAU);
+// INSTANCE_CUSTOM = (old place - new place, old yaw - new yaw).
+render_mode cull_back, diffuse_lambert, specular_disabled;
+
+const int SLICES = 8;
+const int STRIKE = 1;
+const int DEAD = 2;
+const int PANIC = 3;
+const int RISE = 4;
+const float ACT_TIME[5] = {1.0, 0.5, 0.45, 1.0, 1.1};
+const vec3 SOUL = vec3(0.2, 1.0, 0.45);
+
+uniform bool living = false;
+uniform float now;
+uniform float period = 0.1333;
+uniform float slice_start[SLICES];
+// where the lord is and how far he can raise the dead (0 = he cannot now)
+uniform vec4 raise_at = vec4(0.0);
+uniform vec3 skins[4] : source_color;
+uniform vec3 shirts[5] : source_color;
+uniform vec3 trousers[3] : source_color;
+uniform vec3 fixed_colors[11] : source_color; // from CrowdView.Tint.BONE on
+
+varying flat vec3 paint;
+varying flat vec3 shine;
+
+mat3 around_x(float a) {
+	float s = sin(a);
+	float c = cos(a);
+	return mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, c, s), vec3(0.0, -s, c));
+}
+
+mat3 around_y(float a) {
+	float s = sin(a);
+	float c = cos(a);
+	return mat3(vec3(c, 0.0, -s), vec3(0.0, 1.0, 0.0), vec3(s, 0.0, c));
+}
+
+mat3 around_z(float a) {
+	float s = sin(a);
+	float c = cos(a);
+	return mat3(vec3(c, s, 0.0), vec3(-s, c, 0.0), vec3(0.0, 0.0, 1.0));
+}
+
+float some(float look, float n) {
+	return fract(look * 97.31 + n * 0.6180);
+}
+
+void vertex() {
+	float look = fract(COLOR.r);
+	int kind = int(COLOR.r);
+	bool hit = COLOR.g > 1.5;
+	float gait = hit ? COLOR.g - 2.0 : COLOR.g;
+	int act = int(COLOR.b);
+	float elapsed = max(now - slice_start[INSTANCE_ID % SLICES], 0.0);
+	float back = 1.0 - clamp(elapsed / period, 0.0, 1.0);
+	float pose = act == 0 ? fract(COLOR.b) : 0.0;
+	float done = act == 0 ? 0.0 : clamp(fract(COLOR.b) + elapsed / ACT_TIME[act], 0.0, 1.0);
+	int bone = int(UV.x + 0.5);
+	int tint = int(UV.y + 0.5);
+
+	float beat = now * mix(6.0, 9.0, some(look, 1.0)) * (living ? 1.3 : 1.0) + look * 40.0;
+	float swing = sin(beat) * gait;
+	float lying = smoothstep(0.5, 1.0, pose);
+	float climbing = smoothstep(0.1, 0.35, pose) * (1.0 - lying);
+	float down = act == DEAD ? done * done : act == RISE ? 1.0 - smoothstep(0.15, 0.9, done) : 0.0;
+	float blow = act == STRIKE ? sin(done * PI) : 0.0;
+	vec3 p = VERTEX;
+	vec3 n = NORMAL;
+	vec3 joint = vec3(0.0, UV2.x, UV2.y);
+	mat3 turn = mat3(1.0);
+	vec3 shift = vec3(0.0);
+	if (bone == 1) {
+		if (living) {
+			turn = around_y(0.5 * sin(now * 0.7 + look * 50.0) * (1.0 - gait)) * around_z(act == PANIC ? 0.25 * sin(beat * 1.7) : 0.0);
+		} else {
+			turn = around_z(0.25 * sin(now * 1.3 + look * 50.0) + 0.3 * (some(look, 2.0) - 0.5)) * around_x(-0.6 * lying);
+			// now and then a head jumps up and turns around
+			float t = fract(now * 0.07 + look * 13.0) * 16.0;
+			if (t < 1.0 && lying < 0.5 && act == 0) {
+				shift.y = sin(t * PI) * 0.6;
+				turn = around_y(t * TAU) * turn;
+			}
+			if (act == DEAD) { // it rolls away
+				shift = vec3((look - 0.5) * 2.0, 0.0, -0.5) * done;
+				turn = around_z(done * 7.0) * turn;
+			}
+		}
+	} else if (bone == 2 || bone == 3) {
+		float side = bone == 2 ? 1.0 : -1.0;
+		if (living) {
+			turn = around_x(-side * swing * 0.7);
+			if (act == PANIC) { // both hands up, waving
+				turn = around_z(side * -0.35 + 0.3 * sin(now * 17.0 + side)) * around_x(-2.7 + 0.35 * sin(now * 14.0 + side * 2.0));
+			} else if (kind == 1) { // a guard holds his spear in front of him
+				turn = bone == 3 ? around_x(-0.15 * blow) : around_x(-0.7);
+				shift.z = bone == 3 ? (done < 0.35 && act == STRIKE ? -0.35 * done / 0.35 : blow * 0.75) : 0.0;
+			}
+		} else {
+			// stretched ahead; up while climbing; waving in the pile; up and down to strike
+			turn = around_x(sin(now * 2.0 + side + look * 30.0) * 0.18 - climbing * (0.9 + 0.5 * sin(beat + side * 1.5))
+				- lying * (1.0 + 0.7 * sin(now * mix(2.0, 5.0, some(look, 3.0)) + side * 2.0))
+				+ (act == STRIKE ? mix(-1.5, 0.7, smoothstep(0.25, 0.6, done)) * smoothstep(0.0, 0.2, done) * (1.0 - smoothstep(0.8, 1.0, done)) : 0.0));
+		}
+	} else if (bone >= 4) {
+		float side = bone == 4 ? 1.0 : -1.0;
+		turn = around_x(side * swing * (living ? 0.8 : 0.6) + lying * side * 0.35 + climbing * side * 0.5 * sin(beat) + down * side * 0.2);
+	}
+	p = turn * (p - joint) + joint + shift;
+	n = turn * n;
+	// what this one does not have: a pot (only Zbyszek), a helmet and the like (only guards), hair, a hat, a lost hand
+	bool guard = kind == 1;
+	bool pot = kind == 2 && !living;
+	bool hat = living && !guard && some(look, 4.0) > 0.55;
+	if ((tint == 14 && !pot) || (tint >= 15 && tint <= 18 && !guard) || (tint == 19 && !hat)
+			|| (tint == 13 && (pot || guard || hat || some(look, 4.0) < 0.15)) || (!living && bone == 3 && some(look, 5.0) < 0.12)) {
+		p = joint;
+	}
+	// the whole body: leans ahead while walking, lies in the pile, falls on its back
+	mat3 body = around_z(sin(beat) * 0.08 * gait) * around_x((living ? 0.04 : 0.1) + 0.12 * gait * (living ? 1.0 : 0.0) + climbing * 0.35 + lying * 1.2 + blow * 0.22);
+	body = around_y((some(look, 10.0) - 0.5) * 1.2 * down) * around_x(-1.5 * down) * body;
+	p = body * (p - vec3(0.0, 0.8 * lying, 0.0));
+	n = body * n;
+	p.y += abs(cos(beat)) * 0.05 * gait + 0.25 * lying + 0.16 * down;
+	p.z += 0.8 * down; // it falls where it stood
+	p *= mix(0.92, 1.1, some(look, 6.0));
+	mat3 yaw = around_y(COLOR.a * TAU + INSTANCE_CUSTOM.w * back);
+	VERTEX = yaw * p + INSTANCE_CUSTOM.xyz * back;
+	NORMAL = yaw * n;
+
+	if (tint < 2) {
+		paint = skins[int(some(look, 7.0) * 3.99)] * (tint == 1 ? 0.62 : 1.0);
+	} else if (tint < 4) {
+		paint = shirts[int(some(look, 8.0) * 4.99)] * (tint == 3 ? 0.65 : 1.0);
+	} else if (tint < 6) {
+		paint = trousers[int(some(look, 9.0) * 2.99)];
+	} else {
+		paint = fixed_colors[clamp(tint - 9, 0, 10)];
+	}
+	shine = vec3(0.0);
+	if (hit) {
+		shine = vec3(0.75);
+	} else if (act == RISE) {
+		shine = SOUL * 0.7 * (1.0 - done);
+	} else if (act == DEAD && living) {
+		float far = distance(MODEL_MATRIX[3].xz, raise_at.xz);
+		if (far < raise_at.w) {
+			shine = SOUL * (0.28 + 0.2 * sin(now * 5.0));
+		} else {
+			paint *= 0.75;
+		}
+	}
+}
+
+void fragment() {
+	ALBEDO = paint;
+	EMISSION = shine;
+	ROUGHNESS = 1.0;
+}

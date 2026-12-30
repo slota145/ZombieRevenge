@@ -27,7 +27,7 @@ func _run() -> void:
 	for shot: Array in [["horde_palisade", 1, 0, 1, 9.0], ["horde_city", 3, 1, 1, 9.0], ["horde_capital", 7, 3, 2, 12.0], ["horde_near", 4, 2, 0, 8.0]]:
 		game.set_count(shot[1])
 		game.set_wall(shot[2])
-		game._view = shot[3]
+		game.set_view(shot[3])
 		game._look(1000.0)
 		await _frames(3)
 		if shot[0] == "horde_city":

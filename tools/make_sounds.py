@@ -96,7 +96,37 @@ def groan():
     save("groan", x * np.sin(np.pi * t / 1.3) ** .7, .6)
 
 
+def battle():
+    def t(sec):
+        return np.arange(int(RATE * sec)) / RATE
+
+    x = t(.22)  # the staff through the air
+    save("swing", band(len(x), 500, 2600) * np.sin(np.pi * x / .22) ** 2, .35)
+    x = t(.2)  # wood against somebody
+    save("hit", np.sin(2 * np.pi * (150 * x - 180 * x ** 2)) * np.exp(-x * 26) + band(len(x), 400, 3000) * np.exp(-x * 60) * .7, .6)
+    x = t(.55)  # "aaaa!"
+    f = 430 + 260 * np.exp(-((x - .16) / .12) ** 2) + 18 * np.sin(2 * np.pi * 11 * x)
+    ph = 2 * np.pi * np.cumsum(f) / RATE
+    save("scream", sum(np.sin(ph * k) / k * (np.exp(-((f * k - 1000) / 420) ** 2) + .25) for k in range(1, 12)) * np.sin(np.pi * x / .55) ** .5, .4)
+    x = t(.5)  # somebody falls into the grass
+    save("fall", np.sin(2 * np.pi * (95 * x - 60 * x ** 2)) * np.exp(-x * 14) + band(len(x), 200, 1200) * np.exp(-x * 20) * .5, .55)
+    x = t(.45)  # bones fall apart
+    save("bones", sum(np.sin(2 * np.pi * f * np.maximum(x - d, 0)) * np.exp(-np.maximum(x - d, 0) * 70) * (x > d)
+                      for f, d in [(900, 0), (1300, .06), (760, .13), (1600, .19), (1050, .27), (820, .33)]), .45)
+    x = t(1.0)  # the wave of souls
+    save("wave", band(len(x), 150, 1600) * np.exp(-x * 4) * np.minimum(x / .03, 1) + np.sin(2 * np.pi * (170 * x - 60 * x ** 2)) * np.exp(-x * 4) * .8, .65)
+    x = t(1.5)  # they rise: a cold choir going up
+    save("raise", sum(np.sin(2 * np.pi * hz(n) * (x + .012 * x ** 2) + np.sin(2 * np.pi * 5 * x) * .3) * np.clip((x - i * .12) / .15, 0, 1)
+                      for i, n in enumerate([50, 57, 62, 65, 69])) * np.sin(np.pi * np.minimum(x / 1.5, 1)) ** .6, .5)
+    x = t(.35)  # the lord is hit
+    save("lord_hurt", np.sin(2 * np.pi * (210 * x - 190 * x ** 2)) * np.exp(-x * 12) + band(len(x), 900, 4000) * np.exp(-x * 40) * .6, .6)
+    x = t(.9)  # a guard blows his horn
+    f = np.where(x < .3, 220, 293.7)
+    save("alarm", np.tanh(2 * sum(np.sin(2 * np.pi * np.cumsum(f) / RATE * k) / k for k in (1, 2, 3))) * np.minimum(x / .04, 1) * np.minimum((.9 - x) / .2, 1), .3)
+
+
 os.makedirs(OUT, exist_ok=True)
 music()
 click()
 groan()
+battle()

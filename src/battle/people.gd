@@ -1,0 +1,205 @@
+class_name People
+extends Crowd
+## The living. Peasants run away screaming, to the guards if they can, and get tired. Guards come to where somebody
+## screams, fight the nearest of the undead or their lord, and go home when there is nobody left to fight.
+
+enum State { CALM, FLEE, FIGHT, DEAD, GONE }
+enum Kind { PEASANT, GUARD }
+
+const HEALTH: Array[float] = [30.0, 70.0]
+const DAMAGE := 13.0
+const REACH := 1.7
+const STRIKE_EVERY := 1.25
+const PEASANT_SEES := 7.5
+const GUARD_SEES := 10.0
+## A scream is heard this far.
+const HEARS := 15.0
+## A guard does not chase farther from his home than this.
+const POST := 22.0
+
+var horde: Horde
+var lord: LordState
+var fallen := 0
+
+var _home_x := PackedFloat32Array()
+var _home_z := PackedFloat32Array()
+var _goal_x := PackedFloat32Array()
+var _goal_z := PackedFloat32Array()
+## Seconds left of running away or of looking for the enemy.
+var _fear := PackedFloat32Array()
+var _breath := PackedFloat32Array()
+
+
+func settle(at: Vector2, who: Kind) -> void:
+	var i := add(Vector3(at.x, 0, at.y), _rng.randf_range(-PI, PI), _rng.randf(), who, HEALTH[who])
+	for a: PackedFloat32Array in [_home_x, _home_z, _goal_x, _goal_z, _fear, _breath]:
+		a.resize(count)
+	_home_x[i] = at.x
+	_home_z[i] = at.y
+	_goal_x[i] = at.x
+	_goal_z[i] = at.y
+	_breath[i] = 1.0
+	_speed[i] = _rng.randf_range(3.5, 4.0) if who == Kind.PEASANT else _rng.randf_range(3.0, 3.4)
+
+
+## The body has got up as one of the undead.
+func take_away(i: int) -> void:
+	state[i] = State.GONE
+
+
+## The dead that can be raised, within a circle, the nearest first.
+func bodies_near(px: float, pz: float, within: float) -> PackedInt32Array:
+	var found: Array[Vector2] = []
+	for i: int in count:
+		if state[i] == State.DEAD:
+			var d := Vector2(x[i] - px, z[i] - pz).length()
+			if d <= within:
+				found.append(Vector2(d, i))
+	found.sort()
+	var out := PackedInt32Array()
+	for f: Vector2 in found:
+		out.append(int(f.y))
+	return out
+
+
+func _think(i: int) -> void:
+	_begin(i)
+	if state[i] == State.GONE:
+		return
+	if _stunned(i) or state[i] == State.DEAD:
+		return
+	if kind[i] == Kind.PEASANT:
+		_peasant(i)
+	else:
+		_guard(i)
+
+
+func _peasant(i: int) -> void:
+	if (_turn + i) % 3 == 0:
+		var danger := _danger(i, PEASANT_SEES)
+		if danger != Vector2.INF:
+			if state[i] != State.FLEE:
+				state[i] = State.FLEE
+				act[i] = Act.PANIC
+				progress[i] = 0.0
+				events.append([&"scream", Vector3(x[i], 1.5, z[i])])
+				_call_guards(x[i], z[i], danger)
+			_fear[i] = 2.5
+			_choose_way(i, danger)
+	if state[i] == State.FLEE:
+		_fear[i] -= PERIOD
+		_breath[i] = maxf(_breath[i] - PERIOD / 6.0, 0.0)
+		act[i] = Act.PANIC
+		if _fear[i] <= 0.0:
+			state[i] = State.CALM
+			act[i] = Act.NONE
+			_goal_x[i] = x[i]
+			_goal_z[i] = z[i]
+		_walk(i, _goal_x[i], _goal_z[i], 0.3, _speed[i] * (0.5 + 0.5 * _breath[i]))
+		return
+	_breath[i] = minf(_breath[i] + PERIOD / 8.0, 1.0)
+	_stroll(i)
+
+
+## Away from the danger, a little towards the nearest guard who does not stand behind it.
+func _choose_way(i: int, danger: Vector2) -> void:
+	var here := Vector2(x[i], z[i])
+	var away := (here - danger).normalized()
+	var best := 30.0
+	var help := Vector2.ZERO
+	for g: int in count:
+		if kind[g] == Kind.GUARD and alive[g]:
+			var to := Vector2(x[g], z[g]) - here
+			if to.length() < best and to.normalized().dot(away) > -0.2:
+				best = to.length()
+				help = to.normalized()
+	# not into the corner of the map
+	var middle := -here / arena.half_wide
+	var way := (away + help * 0.7 + middle * maxf(middle.length() - 0.75, 0.0) * 4.0).normalized()
+	_goal_x[i] = here.x + way.x * 8.0
+	_goal_z[i] = here.y + way.y * 8.0
+
+
+func _call_guards(px: float, pz: float, danger: Vector2) -> void:
+	for g: int in count:
+		if kind[g] == Kind.GUARD and alive[g] and state[g] == State.CALM and Vector2(x[g] - px, z[g] - pz).length() < HEARS:
+			state[g] = State.FIGHT
+			_fear[g] = 5.0
+			_goal_x[g] = danger.x
+			_goal_z[g] = danger.y
+
+
+## The place of the nearest of the undead within sight, or INF. Also keeps who it is in target.
+func _danger(i: int, sees: float) -> Vector2:
+	var to_lord := Vector2(lord.position.x - x[i], lord.position.z - z[i]).length() if lord.health > 0.0 else INF
+	var who := horde.nearest(x[i], z[i], minf(sees, to_lord))
+	if who >= 0:
+		target[i] = who
+		return Vector2(horde.x[who], horde.z[who])
+	if to_lord < sees:
+		target[i] = LORD
+		return Vector2(lord.position.x, lord.position.z)
+	target[i] = NOBODY
+	return Vector2.INF
+
+
+func _guard(i: int) -> void:
+	if (_turn + i) % 3 == 0 or (target[i] >= 0 and not horde.alive[target[i]]):
+		var from_home := Vector2(x[i] - _home_x[i], z[i] - _home_z[i]).length()
+		if from_home < POST and _danger(i, GUARD_SEES) != Vector2.INF:
+			if state[i] == State.CALM:
+				events.append([&"alarm", Vector3(x[i], 1.5, z[i])])
+				_call_guards(x[i], z[i], Vector2(x[i], z[i]))
+			state[i] = State.FIGHT
+			_fear[i] = 3.0
+		elif from_home >= POST:
+			target[i] = NOBODY
+			state[i] = State.CALM
+	if state[i] != State.FIGHT:
+		_stroll(i)
+		return
+	_fear[i] -= PERIOD
+	if target[i] == NOBODY:
+		if _fear[i] <= 0.0:
+			state[i] = State.CALM
+		_walk(i, _goal_x[i], _goal_z[i], 1.0, _speed[i])
+		return
+	var at := _target_place(i)
+	_goal_x[i] = at.x
+	_goal_z[i] = at.y
+	if at.distance_to(Vector2(x[i], z[i])) < REACH:
+		_fight(i, at.x, at.y, STRIKE_EVERY)
+		gait[i] *= 0.5
+	else:
+		_walk(i, at.x, at.y, REACH * 0.8, _speed[i])
+
+
+func _target_place(i: int) -> Vector2:
+	if target[i] == LORD:
+		return Vector2(lord.position.x, lord.position.z)
+	return Vector2(horde.x[target[i]], horde.z[target[i]])
+
+
+## Calm: stands around at home and now and then takes a few steps.
+func _stroll(i: int) -> void:
+	if _rng.randf() < 0.02 or Vector2(_goal_x[i] - _home_x[i], _goal_z[i] - _home_z[i]).length() > 4.0 and _rng.randf() < 0.1:
+		_goal_x[i] = _home_x[i] + _rng.randf_range(-3, 3)
+		_goal_z[i] = _home_z[i] + _rng.randf_range(-3, 3)
+	_walk(i, _goal_x[i], _goal_z[i], 0.4, 1.3)
+
+
+func _land(i: int) -> void:
+	if target[i] == NOBODY or (target[i] >= 0 and not horde.alive[target[i]]):
+		return
+	if _target_place(i).distance_to(Vector2(x[i], z[i])) > REACH + 0.5:
+		return
+	if target[i] == LORD:
+		lord.hurt(DAMAGE)
+	else:
+		horde.hurt(target[i], DAMAGE * 1.35, x[i], z[i], 2.0)
+
+
+func _die(i: int) -> void:
+	state[i] = State.DEAD
+	fallen += 1
+	events.append([&"fall", Vector3(x[i], 0.5, z[i])])

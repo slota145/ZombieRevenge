@@ -20,9 +20,9 @@ o pobranie całości. CI nie opublikuje wersji, jeśli o tym zapomnisz.
 | Co | Jak (Linux) |
 |---|---|
 | Testy bez okna | `tests/run_tests.sh` |
-| Zrzuty menu | `tools/screenshot.sh [folder] [rozmiar, np. 1600x720]` |
+| Zrzuty menu i hordy, a z `battle` bitwy | `tools/screenshot.sh [folder] [rozmiar, np. 1600x720] [battle]` |
 | Wszystkie wersje gry | `tools/build.sh` → `build/` |
-| Dźwięki menu | `python3 tools/make_sounds.py` |
+| Dźwięki | `python3 tools/make_sounds.py` |
 | Ikona | `xvfb-run -a godot --path . -s res://tools/make_icon.gd` |
 
 APK jest podpisany publicznym kluczem testowym (`tools/android/debug.keystore`). To nie jest klucz do Google Play.

@@ -34,6 +34,8 @@
 - Limit wielkości armii, który rośnie w trakcie runu.
 - Władca wstaje raz na run; bez armii nie wstanie.
 - Ulepszenia ataku i obrony mają kilka poziomów i górny limit.
+- Trupy wskrzesza przycisk, wszystkie w kręgu wokół władcy; same nie wstają. Pierwszy czar: fala dusz (odrzuca i rani).
+- Kamerę można obracać.
 - Menu główne i system aktualizacji jak w NewHaven są w grze od prototypu.
 
 ## Dokumenty
@@ -56,10 +58,14 @@
   w `src/core/updater.gd` i pełnego pobrania gry. Dlatego ustawienia robimy w miarę możliwości w kodzie (np. szyny dźwięku).
 - Repo jest publiczne: bez danych prywatnych i materiałów z cudzych gier.
 
-- Horda: `src/horde/horde.gd` to sama logika (tablice zamiast węzłów, każdy zombiak myśli co 0,13 s), `horde_view.gd`
-  i `horde.gdshader` rysują całość naraz i animują na karcie graficznej. Nie dodawaj węzła na zombiaka.
+- Tłumy: `src/horde/crowd.gd` to wspólna logika (tablice zamiast węzłów, każdy myśli co 0,13 s), z niej są `horde.gd`
+  (nieumarli) i `src/battle/people.gd` (ludzie). `crowd_view.gd` i `crowd.gdshader` rysują cały tłum naraz i animują na
+  karcie graficznej. Nie dodawaj węzła na postać.
+- Bitwa: `src/battle/battle.gd` to zasady bez obrazu, `battle_scene.gd` obraz i sterowanie. Po zmianie liczb puść
+  `tests/test_battle.gd`: gra w nim bot i wypisuje, jak mu poszło. Zrzuty: `tools/screenshot.sh <folder> 1600x720 battle`.
 
 ## Stan
 
 P0 i P1 zrobione. Telefon autora (Galaxy S25 Ultra) ciągnie 1500 zombiaków w 119 kl./s z cieniami; słabszych telefonów nie
-sprawdziliśmy. Następny etap: P2, walka. Zacznij go, gdy autor da znać.
+sprawdziliśmy. P2 (walka) jest w grze i czeka na ocenę autora: czy bawi, czy nie za łatwo. Test hordy przeniesiony do
+ustawień. Następny etap: P3, mały run. Zacznij go, gdy autor da znać.

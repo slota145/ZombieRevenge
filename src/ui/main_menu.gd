@@ -161,9 +161,9 @@ func open_settings() -> void:
 	_cover(SettingsPanel.new())
 
 
-## For now the game is the test of the horde (stage P1).
+## For now the game is the first battle (stage P2).
 func open_play() -> void:
-	get_tree().change_scene_to_file("res://scenes/horde_test.tscn")
+	get_tree().change_scene_to_file("res://scenes/battle.tscn")
 
 
 func close_panel() -> void:

@@ -91,7 +91,7 @@ func show_wall(arena: Arena) -> void:
 	var b := MeshBuilder.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6
-	var wide := Arena.HALF_WIDE + 14.0
+	var wide := arena.half_wide + 14.0
 	var wood := arena.wall < 2.5  # the lowest one is a palisade
 	var base := Color("#7b5b3d") if wood else Color("#85868c")
 	if wood:
@@ -115,12 +115,12 @@ func show_wall(arena: Arena) -> void:
 			b.box(Vector3(m, arena.wall, -0.3), Vector3(m + 0.7, arena.wall + 0.4, 0.0), base.lightened(0.05))
 			m += 1.4
 	var z := -Arena.WALL_THICK
-	while z > Arena.FAR:
+	while z > arena.far:
 		var h := arena.bank(z - 0.01)
 		if h <= 0.0:
 			break
 		var z2 := z
-		while z2 > Arena.FAR and is_equal_approx(arena.bank(z2 - 0.01), h):
+		while z2 > arena.far and is_equal_approx(arena.bank(z2 - 0.01), h):
 			z2 -= 0.05
 		b.box(Vector3(-wide, 0, z2), Vector3(wide, h, z), Color("#6a6350").darkened(rng.randf() * 0.12))
 		z = z2

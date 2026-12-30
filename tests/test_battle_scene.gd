@@ -1,0 +1,83 @@
+extends "res://tests/test_base.gd"
+## The battle with fingers on the screen: the stick, the camera and a button at the same time.
+## Runs with -- --touch, as on a phone.
+
+var scene: Node
+
+
+func run() -> void:
+	change_scene_to_file("res://scenes/battle.tscn")
+	await _frames(3)
+	scene = current_scene
+	var size := root.get_visible_rect().size
+	var start: Vector3 = scene.battle.lord.position
+	# the first finger on the stick, the second turns the camera, the third holds the button
+	var on_stick := Vector2(200, size.y - 200)
+	_touch(0, on_stick, true)
+	_drag(0, on_stick + Vector2(0, -90), Vector2(0, -90))
+	await _frames(20)
+	var first: Vector3 = scene.battle.lord.position - start
+	check(first.z < -0.2 and absf(first.x) < 0.05, "up on the stick: away from the camera")
+	var on_view := Vector2(size.x * 0.6, 200)
+	_touch(1, on_view, true)
+	var quarter := PI * 0.5 / 0.006
+	_drag(1, on_view, Vector2(-quarter, 0))
+	await _frames(2)
+	check(absf(scene.camera.turned - PI * 0.5) < 0.05, "a finger on the right turns the camera")
+	start = scene.battle.lord.position
+	await _frames(20)
+	var second: Vector3 = scene.battle.lord.position - start
+	check(second.x < -0.2 and absf(second.z) < 0.05, "and up on the stick is again away from the camera (%s)" % second)
+	var button: Control = scene.strike
+	_touch(2, button.get_global_rect().get_center(), true)
+	await _frames(5)
+	check(scene.battle.lord.doing == LordState.Doing.STRIKE, "the third finger strikes")
+	var turned: float = scene.camera.turned
+	_drag(2, button.get_global_rect().get_center(), Vector2(50, 0))
+	await _frames(2)
+	check(is_equal_approx(scene.camera.turned, turned), "a finger on a button does not turn the camera")
+	for i: int in 3:
+		_touch(i, on_view, false)
+	await _frames(2)
+	check(not scene.strike.held and scene.stick.value == Vector2.ZERO, "all fingers up: nothing held")
+	_touch(0, on_view, true)
+	_drag(0, on_view, Vector2(100, 0))
+	await _frames(2)
+	check(scene.camera.turned != turned, "the camera can be taken again")
+	_touch(0, on_view, false)
+	_touch(0, scene.order.get_global_rect().get_center(), true)
+	_touch(0, scene.order.get_global_rect().get_center(), false)
+	await _frames(2)
+	check(scene.battle.horde.charging and scene.order.text == "DO MNIE!", "the order button")
+	scene.battle.lord.hurt(1000.0)
+	scene._end_in = 0.1
+	for i: int in 200:
+		await process_frame
+		if scene.end:
+			break
+	check(scene.end != null and not scene.strike.visible, "the lord falls: the end panel")
+	scene.go_back()
+	await _frames(3)
+	check(current_scene.scene_file_path == "res://scenes/main_menu.tscn", "back to the menu")
+
+
+## At least so many frames and as much time.
+func _frames(count: int) -> void:
+	for i: int in count:
+		await create_timer(1.0 / 60.0).timeout
+
+
+func _touch(finger: int, at: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = finger
+	e.position = root.get_final_transform() * at
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func _drag(finger: int, at: Vector2, by: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = finger
+	e.position = root.get_final_transform() * at
+	e.relative = root.get_final_transform().basis_xform(by)
+	Input.parse_input_event(e)

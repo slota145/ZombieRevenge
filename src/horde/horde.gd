@@ -1,253 +1,215 @@
 class_name Horde
-extends RefCounted
-## The crowd of the undead, without any picture (HordeView draws it), made for hundreds of bodies on a phone:
-## plain arrays instead of nodes, and every body thinks only once in PERIOD. The bodies are divided into SLICES that take
-## turns, so each frame has the same small amount of work; between two thoughts the graphics card moves the body.
+extends Crowd
+## The undead: they follow their leader, throw themselves at the living, and pile up at walls.
 ##
 ## The pile has no shape given from above. Whoever storms the wall walks to one place of it and climbs what is not
 ## higher than Arena.CLIMB. Who cannot get higher lies down where he stands and becomes a step for the others.
 ## So the pile grows into a ramp by itself, and a higher wall needs many more bodies.
 
-enum State { FOLLOW, STORM, PILED, OVER }
+enum State { FOLLOW, STORM, PILED, OVER, CHARGE, RISING, DEAD, GONE }
+## What they were in life; ZBYSZEK wears his pot.
+enum Kind { PEASANT, GUARD, ZBYSZEK }
 
-const SLICES := 8
-const PERIOD := 0.1333
-## Nobody wants to stand closer to another one.
-const ROOM := 0.6
-const GRID := 0.7
-const GRID_WIDE := 82
-const GRID_DEEP := 86
 ## Half of the width of the place where they go over the wall.
 const BREACH := 0.9
-const CLIMB_SPEED := 2.4
-const FALL_SPEED := 9.0
+const HEALTH: Array[float] = [40.0, 75.0, 60.0]
+const DAMAGE: Array[float] = [9.0, 14.0, 12.0]
+const REACH := 1.15
+const STRIKE_EVERY := 1.1
+## Those who follow attack only who comes this close, and do not run farther than this from the leader.
+const NOTICE := 5.5
+const LEASH := 12.0
+## A fallen one lies this long before the earth takes him.
+const FALLEN := 3.0
 
-var arena: Arena
-var count := 0
-var x := PackedFloat32Array()
-var y := PackedFloat32Array()
-var z := PackedFloat32Array()
-var yaw := PackedFloat32Array()
-## Where the body was at its last thought; the picture moves from there.
-var old_x := PackedFloat32Array()
-var old_y := PackedFloat32Array()
-var old_z := PackedFloat32Array()
-var old_yaw := PackedFloat32Array()
-## 0 = stands, 1 = walks.
-var gait := PackedFloat32Array()
-## 0 = upright, 1 = lies in the pile.
-var pose := PackedFloat32Array()
-var state := PackedInt32Array()
 var piled := 0
 var over := 0
 ## Whom they follow.
 var leader := Vector3.ZERO
 var leader_ahead := Vector2(0, -1)
 var storm_x := 0.0
-## The clock of the horde and the time when each slice thought last.
-var clock := 0.0
-var slice_start := PackedFloat32Array()
+var charging := false
+## The living, when there are any.
+var foes: Crowd
 
-var _speed := PackedFloat32Array()
 var _place_x := PackedFloat32Array()
 var _place_z := PackedFloat32Array()
 ## Height of the place in the pile.
 var _lies_at := PackedFloat32Array()
-var _next_slice := 0
-var _due := 0.0
-# who stands in which square: the first one, and lists through the bodies
-var _first := PackedInt32Array()
-var _next := PackedInt32Array()
-var _before := PackedInt32Array()
-var _square := PackedInt32Array()
-var _rng := RandomNumberGenerator.new()
+var _rest := PackedFloat32Array()
+var _free := PackedInt32Array()
 
 
 func _init(where: Arena, how_many: int, start: Vector3) -> void:
-	arena = where
-	count = how_many
+	super(where)
 	leader = start
-	_rng.seed = 5
-	for a: PackedFloat32Array in [x, y, z, yaw, old_x, old_y, old_z, old_yaw, gait, pose, _speed, _place_x, _place_z, _lies_at]:
-		a.resize(count)
-	for a: PackedInt32Array in [state, _next, _before, _square]:
-		a.resize(count)
-	_square.fill(-1)
-	_first.resize(GRID_WIDE * GRID_DEEP)
-	_first.fill(-1)
-	slice_start.resize(SLICES)
-	for i: int in count:
-		# places around the middle of the crowd, like seeds in a sunflower
-		var r := 0.62 * sqrt(i + 0.5)
-		_place_x[i] = r * cos(i * 2.39996)
-		_place_z[i] = r * sin(i * 2.39996)
-		_speed[i] = _rng.randf_range(2.3, 3.6)
+	for i: int in how_many:
+		add(Vector3.ZERO, PI + _rng.randf_range(-0.5, 0.5), _rng.randf(), Kind.ZBYSZEK if i == 0 else Kind.PEASANT, HEALTH[0])
+	for i: int in how_many:  # now that everybody knows how many they are
 		var at := _place_in_crowd(i)
 		x[i] = at.x
 		z[i] = at.y
 		y[i] = arena.surface(x[i], z[i])
-		yaw[i] = PI + _rng.randf_range(-0.5, 0.5)
-		old_x[i] = x[i]
-		old_y[i] = y[i]
-		old_z[i] = z[i]
-		old_yaw[i] = yaw[i]
+		_stay(i)
 		_enter_square(i)
 
 
-## Moves the time on. Returns the slices that thought now.
-func advance(delta: float) -> PackedInt32Array:
-	var thought := PackedInt32Array()
-	clock += delta
-	_due += delta
-	var each := PERIOD / SLICES
-	while _due >= each and thought.size() < SLICES:
-		_due -= each
-		for i: int in range(_next_slice, count, SLICES):
-			_think(i)
-		slice_start[_next_slice] = clock
-		thought.append(_next_slice)
-		_next_slice = (_next_slice + 1) % SLICES
-	_due = minf(_due, each)  # a slow phone gets a slower horde, not more and more work
-	return thought
+func add(at: Vector3, turned: float, its_look: float, its_kind: int, its_health: float) -> int:
+	var i := super(at, turned, its_look, its_kind, its_health)
+	for a: PackedFloat32Array in [_place_x, _place_z, _lies_at, _rest]:
+		a.resize(count)
+	# places around the middle of the crowd, like seeds in a sunflower
+	var r := 0.62 * sqrt(i + 0.5)
+	_place_x[i] = r * cos(i * 2.39996)
+	_place_z[i] = r * sin(i * 2.39996)
+	_speed[i] = _rng.randf_range(2.5, 3.7)
+	state[i] = State.FOLLOW
+	return i
+
+
+## Somebody dead gets up at this place and joins the horde.
+func raise(at: Vector3, turned: float, its_look: float, its_kind: int) -> int:
+	var i := -1
+	if _free.is_empty():
+		i = add(at, turned, its_look, its_kind, HEALTH[its_kind])
+	else:
+		i = _free[_free.size() - 1]
+		_free.resize(_free.size() - 1)
+		_settle(i, at, turned, its_look, its_kind, HEALTH[its_kind])
+	state[i] = State.RISING
+	act[i] = Act.RISE
+	return i
 
 
 ## Everybody to the wall, at the place across from at_x.
 func storm(at_x: float) -> void:
-	storm_x = clampf(at_x, -Arena.HALF_WIDE + 4.0, Arena.HALF_WIDE - 4.0)
+	storm_x = clampf(at_x, -arena.half_wide + 4.0, arena.half_wide - 4.0)
+	over = 0
 	for i: int in count:
 		if state[i] == State.FOLLOW:
 			state[i] = State.OVER if z[i] < -Arena.WALL_THICK else State.STORM
-	_count_over()
+		over += 1 if state[i] == State.OVER else 0
+
+
+## Everybody at the living, wherever they are.
+func charge() -> void:
+	charging = true
+	for i: int in count:
+		if state[i] == State.FOLLOW:
+			state[i] = State.CHARGE
+			target[i] = NOBODY
 
 
 ## Everybody back to the leader; the pile falls apart.
 func call_back() -> void:
+	charging = false
 	arena.clear_pile()
 	piled = 0
+	over = 0
 	for i: int in count:
 		if state[i] == State.PILED:
 			_enter_square(i)
-		state[i] = State.FOLLOW
-	over = 0
-
-
-func _count_over() -> void:
-	over = 0
-	for i: int in count:
-		over += 1 if state[i] == State.OVER else 0
+		if state[i] in [State.STORM, State.PILED, State.OVER, State.CHARGE]:
+			state[i] = State.FOLLOW
+			target[i] = NOBODY
 
 
 func _place_in_crowd(i: int) -> Vector2:
-	var behind := 1.6 + 0.62 * sqrt(count)
-	return Vector2(clampf(leader.x - leader_ahead.x * behind + _place_x[i], -Arena.HALF_WIDE + 0.5, Arena.HALF_WIDE - 0.5),
-		clampf(leader.z - leader_ahead.y * behind + _place_z[i], Arena.FAR + 0.5, Arena.NEAR - 0.5))
+	var behind := 1.6 + 0.62 * sqrt(alive_count)
+	return Vector2(clampf(leader.x - leader_ahead.x * behind + _place_x[i], -arena.half_wide + 0.5, arena.half_wide - 0.5),
+		clampf(leader.z - leader_ahead.y * behind + _place_z[i], arena.far + 0.5, arena.near - 0.5))
 
 
 func _think(i: int) -> void:
+	_begin(i)
+	var now := state[i]
+	match now:
+		State.GONE:
+			return
+		State.DEAD:
+			_stunned(i)
+			_rest[i] -= PERIOD
+			if _rest[i] < 0.6:
+				y[i] -= 0.15
+			if _rest[i] <= 0.0:
+				state[i] = State.GONE
+				_free.append(i)
+			return
+		State.PILED:
+			pose[i] = minf(pose[i] + 0.25, 1.0)
+			gait[i] = 0.0
+			y[i] = move_toward(y[i], _lies_at[i], CLIMB_SPEED * PERIOD)
+			return
+		State.RISING:
+			if act[i] != Act.RISE:
+				state[i] = State.CHARGE if charging else State.FOLLOW
+			return
+	if _stunned(i):
+		return
+	match now:
+		State.STORM:
+			_storm_on(i)
+		State.OVER:
+			_walk(i, clampf(storm_x + _place_x[i] * 0.9, -arena.half_wide + 1.0, arena.half_wide - 1.0), -15.5 + clampf(_place_z[i] * 0.6, -7.0, 5.0), 0.35, _speed[i])
+		_:
+			if foes and _attack(i, now == State.CHARGE):
+				return
+			var place := _place_in_crowd(i)
+			_walk(i, place.x, place.y, 0.35, _speed[i])
+
+
+## Goes for one of the living. Returns false when there is nobody for this body.
+func _attack(i: int, anywhere: bool) -> bool:
+	var who := target[i]
+	if who >= 0 and not foes.alive[who]:
+		who = NOBODY
+	if who == NOBODY or (_turn + i) % 4 == 0:
+		who = foes.nearest(x[i], z[i], 500.0 if anywhere else NOTICE)
+	if who >= 0 and not anywhere and Vector2(x[i] - leader.x, z[i] - leader.z).length() > LEASH:
+		who = NOBODY
+	target[i] = who
+	if who < 0:
+		return false
+	var tx := foes.x[who]
+	var tz := foes.z[who]
+	if Vector2(tx - x[i], tz - z[i]).length() < REACH:
+		_fight(i, tx, tz, STRIKE_EVERY)
+		gait[i] *= 0.5
+	else:
+		_walk(i, tx, tz, 0.8, _speed[i])
+	return true
+
+
+func _land(i: int) -> void:
+	var who := target[i]
+	if foes and who >= 0 and foes.alive[who] and Vector2(foes.x[who] - x[i], foes.z[who] - z[i]).length() < REACH + 0.6:
+		foes.hurt(who, DAMAGE[kind[i]], x[i], z[i], 0.5, 0)
+
+
+func _die(i: int) -> void:
+	state[i] = State.DEAD
+	_rest[i] = FALLEN
+	events.append([&"bones", Vector3(x[i], y[i] + 0.6, z[i])])
+
+
+func _storm_on(i: int) -> void:
 	var px := x[i]
 	var py := y[i]
 	var pz := z[i]
-	old_x[i] = px
-	old_y[i] = py
-	old_z[i] = pz
-	old_yaw[i] = yaw[i]
-	var now := state[i]
-	if now == State.PILED:
-		pose[i] = minf(pose[i] + 0.25, 1.0)
-		gait[i] = 0.0
-		y[i] = move_toward(py, _lies_at[i], CLIMB_SPEED * PERIOD)
-		return
-	var tx := 0.0
-	var tz := 0.0
-	if now == State.FOLLOW:
-		var place := _place_in_crowd(i)
-		tx = place.x
-		tz = place.y
-	elif now == State.STORM:
-		tx = storm_x + clampf(_place_x[i], -BREACH, BREACH) * 0.8
-		tz = -Arena.WALL_THICK
-	else:
-		tx = clampf(storm_x + _place_x[i] * 0.9, -Arena.HALF_WIDE + 1.0, Arena.HALF_WIDE - 1.0)
-		tz = -15.5 + clampf(_place_z[i] * 0.6, -7.0, 5.0)
-	var dx := tx - px
-	var dz := tz - pz
-	var far := sqrt(dx * dx + dz * dz)
-	var ground := arena.surface(px, pz)
-	var climbing := ground - py > 0.15
-	var pace := 0.0
-	if far > 0.35:
-		pace = _speed[i] * minf(far / 1.2, 1.0) * (0.35 if climbing else 1.0)
-		dx *= pace / far
-		dz *= pace / far
-	else:
-		dx = 0.0
-		dz = 0.0
-	# away from those who are too close
-	var sx := 0.0
-	var sz := 0.0
-	var gx := int((px + Arena.HALF_WIDE) / GRID)
-	var gz := int((pz - Arena.FAR) / GRID)
-	for cz: int in range(maxi(gz - 1, 0), mini(gz + 2, GRID_DEEP)):
-		for cx: int in range(maxi(gx - 1, 0), mini(gx + 2, GRID_WIDE)):
-			var other := _first[cz * GRID_WIDE + cx]
-			while other >= 0:
-				if other != i:
-					var ox := px - x[other]
-					var oz := pz - z[other]
-					var apart := ox * ox + oz * oz
-					if apart < ROOM * ROOM and absf(py - y[other]) < 1.0:
-						if apart < 0.0001:
-							ox = 0.01 * (1 if i > other else -1)
-							oz = 0.013 * (1 if i % 2 else -1)
-							apart = ox * ox + oz * oz
-						var d := sqrt(apart)
-						var push := (ROOM - d) / d
-						sx += ox * push
-						sz += oz * push
-				other = _next[other]
-	var push_long := sqrt(sx * sx + sz * sz)
-	if push_long > 0.6:
-		sx *= 0.6 / push_long
-		sz *= 0.6 / push_long
-	var nx := clampf(px + (dx + sx * 3.5) * PERIOD, -Arena.HALF_WIDE + 0.3, Arena.HALF_WIDE - 0.3)
-	var nz := clampf(pz + (dz + sz * 3.5) * PERIOD, Arena.FAR + 0.3, Arena.NEAR - 0.3)
-	var reach := ground + Arena.CLIMB + 0.01
-	if arena.surface(nx, nz) > reach:
-		if now == State.STORM and not climbing:
-			# along the wall to the breach, if one can get up there; else here is the place to lie down
-			var side := signf(storm_x - px)
-			var along := px + side * _speed[i] * PERIOD
-			if absf(storm_x - px) > BREACH and arena.surface(along, pz) <= reach and arena.surface(px + side * Arena.CELL, pz) <= reach:
-				nx = along
-				nz = pz
-			elif arena.column(px, pz) >= 0:
-				_lie_down(i)
-				return
-			else:
-				nx = px
-				nz = pz
-		elif arena.surface(nx, pz) <= reach:
-			nz = pz
-		elif arena.surface(px, nz) <= reach:
-			nx = px
-		else:
-			nx = px
-			nz = pz
-	x[i] = nx
-	z[i] = nz
-	ground = arena.surface(nx, nz)
-	y[i] = minf(py + CLIMB_SPEED * PERIOD, ground) if ground > py else maxf(py - FALL_SPEED * PERIOD, ground)
-	var mx := nx - px
-	var mz := nz - pz
-	var moved := sqrt(mx * mx + mz * mz) / PERIOD
-	gait[i] = lerpf(gait[i], clampf(moved / 1.6, 0.0, 1.0) if far > 0.35 else 0.0, 0.4)
-	pose[i] = lerpf(pose[i], 0.35 if climbing else 0.0, 0.35)
-	if moved > 0.5 and pace > 0.3:
-		yaw[i] = lerp_angle(yaw[i], atan2(dx, dz), 0.4)
-	if now == State.STORM and nz < -Arena.WALL_THICK * 0.7:
+	if not _walk(i, storm_x + clampf(_place_x[i], -BREACH, BREACH) * 0.8, -Arena.WALL_THICK, 0.35, _speed[i], true):
+		# along the wall to the breach, if one can get up there; else here is the place to lie down
+		var reach := arena.surface(px, pz) + Arena.CLIMB + 0.01
+		var side := signf(storm_x - px)
+		var along := px + side * _speed[i] * PERIOD
+		if absf(storm_x - px) > BREACH and arena.surface(along, pz) <= reach and arena.surface(px + side * Arena.CELL, pz) <= reach:
+			x[i] = along
+			_after_step(i, px, py, pz, false)
+		elif arena.column(px, pz) >= 0:
+			_lie_down(i)
+			return
+	if z[i] < -Arena.WALL_THICK * 0.7:
 		state[i] = State.OVER
 		over += 1
-	_enter_square(i)
 
 
 func _lie_down(i: int) -> void:
@@ -266,28 +228,3 @@ func _lie_down(i: int) -> void:
 	else:
 		yaw[i] = _rng.randf_range(-PI, PI)
 	old_yaw[i] = yaw[i]
-
-
-func _enter_square(i: int) -> void:
-	var s := clampi(int((z[i] - Arena.FAR) / GRID), 0, GRID_DEEP - 1) * GRID_WIDE + clampi(int((x[i] + Arena.HALF_WIDE) / GRID), 0, GRID_WIDE - 1)
-	if _square[i] == s:
-		return
-	_leave_square(i)
-	_square[i] = s
-	_before[i] = -1
-	_next[i] = _first[s]
-	if _first[s] >= 0:
-		_before[_first[s]] = i
-	_first[s] = i
-
-
-func _leave_square(i: int) -> void:
-	if _square[i] < 0:
-		return
-	if _before[i] >= 0:
-		_next[_before[i]] = _next[i]
-	else:
-		_first[_square[i]] = _next[i]
-	if _next[i] >= 0:
-		_before[_next[i]] = _before[i]
-	_square[i] = -1

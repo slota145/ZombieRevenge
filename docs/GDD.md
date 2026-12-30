@@ -29,13 +29,19 @@ do krypty, ulepszasz ją i próbujesz znowu.
 
 - Sterujesz nim osobiście. Walczy wręcz, czaruje i dowodzi.
 - Na początku runu jego ciosy są kluczowe. Później główną robotę robi horda, a on dobija, czaruje i kieruje.
-- **[P]** Rozkazy: za mną, atakuj, trzymaj pozycję, wchodź na mur.
-- **[P]** Widok z góry, lekko zza pleców. Telefon: gałka po lewej, atak, czary i rozkazy po prawej.
+- **Pierwszy czar: fala dusz.** Odrzuca i rani wrogów przed władcą, potem musi odpocząć.
+- **Wskrzeszanie:** przycisk podnosi wszystkie trupy w kręgu wokół władcy. Same nie wstają.
+- Rozkazy: za mną i atak (P2). **[P]** Później: trzymaj pozycję, wchodź na mur.
+- Widok z góry, lekko zza pleców. **Kamerę można obracać:** palcem po prawej stronie ekranu, prawym przyciskiem myszy
+  albo Q i E. „W górę" na gałce to zawsze „od kamery".
+- Telefon: gałka po lewej, ciosy, czar, wskrzeszanie i rozkaz po prawej.
 - **Druga szansa:** gdy padnie, raz na run wstaje kosztem części armii. Bez armii nie wstanie.
 
 ## 4. Horda
 
 - **Wróg jest surowcem.** Na początku wskrzeszasz tylko świeże trupy; krypta odblokowuje kolejne rodzaje.
+- **Wielkość hordy:** na początku kilka do kilkunastu, w środku runu 100–200, pod stolicą 500–800, z szalonymi
+  ulepszeniami do 1000.
 - **Limit armii:** władca utrzyma tylko określoną moc nieumarłych. Limit rośnie w trakcie runu.
 - **[P]** Z kogo powstał, takim jest nieumarłym:
 
@@ -144,7 +150,7 @@ podbicia `BASE_LEVEL`; pilnuje tego CI.
 |---|---|---|
 | **P0. Szkielet** ✅ | projekt, menu główne, aktualizacje, wersje na PC i Androida | gra na telefonie aktualizuje się z menu |
 | **P1. Test hordy** ✅ | plac z murem, tłum i kupa trupów, licznik płynności | wiemy, ilu nieumarłych uciągnie telefon autora |
-| **P2. Walka** | władca, ciosy, jeden czar, ludzie, wskrzeszanie świeżych trupów, rozkazy | pierwsze 20 zombiaków bawi |
+| **P2. Walka** (zrobiona, autor sprawdza) | władca, ciosy, jeden czar, ludzie, wskrzeszanie świeżych trupów, rozkazy | pierwsze 20 zombiaków bawi |
 | **P3. Mały run** | las z kawałkiem farmy, alarm, około 6 ulepszeń, Łowczy, druga szansa | da się wygrać i przegrać |
 | **P4. Mała krypta** | dusze, Stare Kości, atak i obrona | po przegranej chce się kliknąć „jeszcze raz" |
 
@@ -161,5 +167,6 @@ Zbyszek i skróty, reszta stref i bossów, stolica, więcej władców **[P]**, p
    mózg hordy 1,7 ms. To jeden z najmocniejszych telefonów, słabszych nie sprawdziliśmy. Walka i ludzie też będą kosztować.
 2. **Kupa trupów** działa (P1). Do sprawdzenia: jak wypadnie, gdy obrońcy zaczną ją rozwalać.
 3. **Kula śniegowa:** duża armia wygrywa sama. Pilnują tego limit, alarm i silni przeciwnicy.
-4. **Za silny władca** i armia jest zbędna, za słaby i start jest nudny. Sprawdzamy w P2.
+4. **Za silny władca** i armia jest zbędna, za słaby i start jest nudny. W P2 sprawdza to
+   bot w testach: ostrożny z armią wygrywa, samotny atak na strażników kończy się klęską. Czy to bawi, ocenia autor.
 5. **Za dużo treści.** Nowe strefy dopiero wtedy, gdy las bawi.

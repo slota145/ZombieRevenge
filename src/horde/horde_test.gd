@@ -7,14 +7,14 @@ const WALLS: Array[float] = [2.0, 3.0, 4.5, 6.0]
 const WALL_NAMES: Array[String] = ["Palisada", "Mur miasta", "Mur zamku", "Mur stolicy"]
 const LORD_SPEED := 4.6
 const GROAN := preload("res://assets/sounds/groan.ogg")
-## [height, distance] of the camera behind the lord.
-const VIEWS: Array[Vector2] = [Vector2(8, 9), Vector2(13, 14), Vector2(21, 20)]
+## Distances of the camera.
+const VIEWS: Array[float] = [12.0, 19.0, 29.0]
 
 var arena: Arena
 var horde: Horde
 var measure: HordeMeasure
 var stick := TouchStick.new()
-var order := UiStyle.button("NA MUR!", 30, Vector2(230, 96))
+var order := TouchButton.new("NA MUR!", Vector2(230, 96), 30)
 var results: MenuPanel
 
 var _count := 3
@@ -22,9 +22,9 @@ var _wall := 1
 var _view := 1
 var _storming := false
 var _lord := MenuFigures.Lord.new()
-var _picture := HordeView.new()
+var _picture := CrowdView.new()
 var _place := ArenaView.new()
-var _camera := Camera3D.new()
+var _camera := OrbitCamera.new()
 var _ui := Control.new()
 var _bar := HFlowContainer.new()
 var _count_label := UiStyle.label("", 20)
@@ -47,6 +47,7 @@ func _ready() -> void:
 	add_child(_picture)
 	add_child(_lord)
 	_camera.fov = 45.0
+	set_view(1)
 	add_child(_camera)
 	_groan.stream = GROAN
 	_groan.bus = SoundSettings.EFFECTS
@@ -84,11 +85,10 @@ func _build_ui() -> void:
 		_refresh())
 	_bar.add_child(_shadows)
 	_shadows.focus_mode = Control.FOCUS_NONE
-	_small("Widok", func() -> void: _view = (_view + 1) % VIEWS.size())
+	_small("Widok", func() -> void: set_view((_view + 1) % VIEWS.size()))
 	_small("Od nowa", restart)
 	UiStyle.shine(_small("Zmierz", start_measure))
 
-	order.focus_mode = Control.FOCUS_NONE
 	_ui.add_child(order)
 	order.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	order.offset_right = -margin - 10.0
@@ -96,7 +96,7 @@ func _build_ui() -> void:
 	order.offset_bottom = -34.0
 	order.offset_top = order.offset_bottom - 96.0
 	order.pressed.connect(give_order)
-	UiStyle.shine(order)
+	order.golden = true
 
 	_corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_corner.add_theme_constant_override("separation", -2)
@@ -148,6 +148,11 @@ func set_wall(number: int) -> void:
 	restart()
 
 
+func set_view(number: int) -> void:
+	_view = number
+	_camera.distance = VIEWS[_view]
+
+
 func restart() -> void:
 	_start(COUNTS[_count], WALLS[_wall])
 
@@ -158,7 +163,7 @@ func _start(how_many: int, wall: float) -> void:
 	_lord.position = Vector3(0, 0, 9)
 	_lord.rotation.y = PI
 	horde = Horde.new(arena, how_many, _lord.position)
-	_picture.show_horde(horde)
+	_picture.show_crowd(horde)
 	_storming = false
 	_look(1000.0)
 	_refresh()
@@ -206,11 +211,7 @@ func _process(delta: float) -> void:
 
 
 func _move_lord(delta: float) -> void:
-	var way := stick.value
-	if way.length() < 0.12:
-		way = Vector2.ZERO
-	var keys := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
-	way += keys + Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	var way := _camera.way(stick.wish())
 	if measure:
 		_measure_time += delta
 		way = Vector2(cos(_measure_time * 0.9), sin(_measure_time * 0.9)) * 0.6 if not measure.storming() else Vector2.ZERO
@@ -219,7 +220,7 @@ func _move_lord(delta: float) -> void:
 	var here := arena.surface(p.x, p.z)
 	if way != Vector2.ZERO:
 		var pace := LORD_SPEED * delta * (0.5 if here - p.y > 0.2 else 1.0)
-		var to := Vector2(clampf(p.x + way.x * pace, -Arena.HALF_WIDE + 0.5, Arena.HALF_WIDE - 0.5), clampf(p.z + way.y * pace, Arena.FAR + 0.5, Arena.NEAR - 1.0))
+		var to := Vector2(clampf(p.x + way.x * pace, -arena.half_wide + 0.5, arena.half_wide - 0.5), clampf(p.z + way.y * pace, arena.far + 0.5, arena.near - 1.0))
 		# he is as good at climbing the pile as his subjects are
 		for t: Vector2 in [to, Vector2(to.x, p.z), Vector2(p.x, to.y)]:
 			if arena.surface(t.x, t.y) <= maxf(here, p.y) + Arena.CLIMB + 0.01:
@@ -233,13 +234,10 @@ func _move_lord(delta: float) -> void:
 
 
 func _look(delta: float) -> void:
-	var v := VIEWS[_view]
 	var middle := _lord.position
 	if _storming:  # the lord and the top of the wall, both on the screen
 		middle = middle.lerp(Vector3(horde.storm_x, arena.wall, -1.0), 0.45)
-	var at := middle + Vector3(0, v.x, v.y)
-	_camera.position = _camera.position.lerp(at, minf(delta * 6.0, 1.0))
-	_camera.rotation = Vector3(-atan2(v.x - 0.5, v.y + 2.5), 0, 0)
+	_camera.follow(middle, delta)
 
 
 func start_measure() -> void:
@@ -247,6 +245,7 @@ func start_measure() -> void:
 		return
 	measure = HordeMeasure.new()
 	_measure_time = 0.0
+	_camera.turned = 0.0
 	_show_controls(false)
 	_start(measure.count(), 4.5)
 
