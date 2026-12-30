@@ -35,6 +35,16 @@ func _init() -> void:
 		if _open_for_tree(at):
 			trees.append(at)
 			_block(at.x, at.y, 0.3, 0.3, 4.0)
+	paths = AStarGrid2D.new()
+	paths.region = Rect2i(int(-half_wide), int(far), int(half_wide * 2.0), int(near - far))
+	paths.offset = Vector2(0.5, 0.5)
+	paths.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	paths.update()
+	for j: int in range(paths.region.position.y, paths.region.end.y):
+		for i: int in range(paths.region.position.x, paths.region.end.x):
+			for corner: Vector2 in [Vector2(0.1, 0.1), Vector2(0.9, 0.1), Vector2(0.1, 0.9), Vector2(0.9, 0.9)]:
+				if surface(i + corner.x, j + corner.y) > CLIMB:
+					paths.set_point_solid(Vector2i(i, j))
 
 
 ## Trees at the edges and in the wood in the south, never in the village, on a path or on somebody's feet.

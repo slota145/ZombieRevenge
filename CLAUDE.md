@@ -36,6 +36,7 @@
 - Ulepszenia ataku i obrony mają kilka poziomów i górny limit.
 - Trupy wskrzesza przycisk, wszystkie w kręgu wokół władcy; same nie wstają. Pierwszy czar: fala dusz (odrzuca i rani).
 - Kamerę można obracać.
+- Horda ma się trzymać razem, nie rozbiegać (uwaga autora po P2; pilnuje tego `tests/test_battle.gd`).
 - Menu główne i system aktualizacji jak w NewHaven są w grze od prototypu.
 
 ## Dokumenty
@@ -67,5 +68,5 @@
 ## Stan
 
 P0 i P1 zrobione. Telefon autora (Galaxy S25 Ultra) ciągnie 1500 zombiaków w 119 kl./s z cieniami; słabszych telefonów nie
-sprawdziliśmy. P2 (walka) jest w grze i czeka na ocenę autora: czy bawi, czy nie za łatwo. Test hordy przeniesiony do
+sprawdziliśmy. P2 (walka) jest w grze, autorowi się podoba; trudności jeszcze nie ocenił. Test hordy przeniesiony do
 ustawień. Następny etap: P3, mały run. Zacznij go, gdy autor da znać.

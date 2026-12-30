@@ -16,9 +16,15 @@ const HEALTH: Array[float] = [40.0, 75.0, 60.0]
 const DAMAGE: Array[float] = [9.0, 14.0, 12.0]
 const REACH := 1.15
 const STRIKE_EVERY := 1.1
-## Those who follow attack only who comes this close, and do not run farther than this from the leader.
-const NOTICE := 5.5
-const LEASH := 12.0
+## Those who follow attack only who comes this close, and only this close to the leader.
+const NOTICE := 4.5
+const LEASH := 7.5
+## In a charge the pack hunts one of the living together; on the way everybody attacks only who is this close to him, and
+## not farther from the middle of the pack than PACK and the size of the crowd.
+const PACK_NOTICE := 5.0
+const PACK := 3.5
+## Speed of a straggler; the lord makes 4.8.
+const HURRY := 5.4
 ## A fallen one lies this long before the earth takes him.
 const FALLEN := 3.0
 
@@ -29,9 +35,15 @@ var leader := Vector3.ZERO
 var leader_ahead := Vector2(0, -1)
 var storm_x := 0.0
 var charging := false
+## Whom the pack hunts.
+var prey := NOBODY
 ## The living, when there are any.
 var foes: Crowd
 
+## The middle of those who follow: the leader pulls it behind him as if on a rope, so it does not run around him when he turns.
+var _camp := Vector2.ZERO
+## The middle of those who charge.
+var _pack := Vector2.ZERO
 var _place_x := PackedFloat32Array()
 var _place_z := PackedFloat32Array()
 ## Height of the place in the pile.
@@ -45,6 +57,7 @@ func _init(where: Arena, how_many: int, start: Vector3) -> void:
 	leader = start
 	for i: int in how_many:
 		add(Vector3.ZERO, PI + _rng.randf_range(-0.5, 0.5), _rng.randf(), Kind.ZBYSZEK if i == 0 else Kind.PEASANT, HEALTH[0])
+	_camp = Vector2(leader.x, leader.z) - leader_ahead * _behind()
 	for i: int in how_many:  # now that everybody knows how many they are
 		var at := _place_in_crowd(i)
 		x[i] = at.x
@@ -93,7 +106,11 @@ func storm(at_x: float) -> void:
 
 ## Everybody at the living, wherever they are.
 func charge() -> void:
+	if charging:
+		return
 	charging = true
+	# the first prey is the one the leader looks at
+	prey = foes.nearest(leader.x + leader_ahead.x * 6.0, leader.z + leader_ahead.y * 6.0, 500.0) if foes else NOBODY
 	for i: int in count:
 		if state[i] == State.FOLLOW:
 			state[i] = State.CHARGE
@@ -114,10 +131,36 @@ func call_back() -> void:
 			target[i] = NOBODY
 
 
+func advance(delta: float) -> PackedInt32Array:
+	var to := _camp - Vector2(leader.x, leader.z)
+	_camp = Vector2(leader.x, leader.z) + to.limit_length(_behind())
+	if charging and foes:
+		_lead_pack()
+	return super(delta)
+
+
+func _lead_pack() -> void:
+	var sum := Vector2.ZERO
+	var many := 0
+	for i: int in count:
+		if state[i] == State.CHARGE:
+			sum += Vector2(x[i], z[i])
+			many += 1
+	_pack = sum / many if many > 0 else Vector2(leader.x, leader.z)
+	# another prey when this one is gone or somebody else is much closer
+	var closest := foes.nearest(_pack.x, _pack.y, 500.0)
+	if closest >= 0 and (prey == NOBODY or not foes.alive[prey]
+			or _pack.distance_to(Vector2(foes.x[closest], foes.z[closest])) < _pack.distance_to(Vector2(foes.x[prey], foes.z[prey])) * 0.6):
+		prey = closest
+
+
+func _behind() -> float:
+	return 1.6 + 0.62 * sqrt(alive_count)
+
+
 func _place_in_crowd(i: int) -> Vector2:
-	var behind := 1.6 + 0.62 * sqrt(alive_count)
-	return Vector2(clampf(leader.x - leader_ahead.x * behind + _place_x[i], -arena.half_wide + 0.5, arena.half_wide - 0.5),
-		clampf(leader.z - leader_ahead.y * behind + _place_z[i], arena.far + 0.5, arena.near - 0.5))
+	return Vector2(clampf(_camp.x + _place_x[i], -arena.half_wide + 0.5, arena.half_wide - 0.5),
+		clampf(_camp.y + _place_z[i], arena.far + 0.5, arena.near - 0.5))
 
 
 func _think(i: int) -> void:
@@ -155,18 +198,28 @@ func _think(i: int) -> void:
 			if foes and _attack(i, now == State.CHARGE):
 				return
 			var place := _place_in_crowd(i)
-			_walk(i, place.x, place.y, 0.35, _speed[i])
+			_walk(i, place.x, place.y, 0.35, _hurry(i, place))
+
+
+## The farther from the others, the faster: stragglers catch up even with the leader.
+func _hurry(i: int, to: Vector2) -> float:
+	return lerpf(_speed[i], maxf(_speed[i], HURRY), clampf((to.distance_to(Vector2(x[i], z[i])) - 1.0) / 3.0, 0.0, 1.0))
 
 
 ## Goes for one of the living. Returns false when there is nobody for this body.
-func _attack(i: int, anywhere: bool) -> bool:
+func _attack(i: int, in_pack: bool) -> bool:
 	var who := target[i]
 	if who >= 0 and not foes.alive[who]:
 		who = NOBODY
 	if who == NOBODY or (_turn + i) % 4 == 0:
-		who = foes.nearest(x[i], z[i], 500.0 if anywhere else NOTICE)
-	if who >= 0 and not anywhere and Vector2(x[i] - leader.x, z[i] - leader.z).length() > LEASH:
-		who = NOBODY
+		who = foes.nearest(x[i], z[i], PACK_NOTICE if in_pack else NOTICE)
+	if who >= 0:
+		var middle := _pack if in_pack else Vector2(leader.x, leader.z)
+		var leash := PACK + _behind() if in_pack else LEASH
+		if middle.distance_to(Vector2(foes.x[who], foes.z[who])) > leash:
+			who = NOBODY
+	if who < 0 and in_pack:
+		who = prey
 	target[i] = who
 	if who < 0:
 		return false
@@ -176,7 +229,10 @@ func _attack(i: int, anywhere: bool) -> bool:
 		_fight(i, tx, tz, STRIKE_EVERY)
 		gait[i] *= 0.5
 	else:
-		_walk(i, tx, tz, 0.8, _speed[i])
+		# on a long way, who has run ahead waits a little for the others
+		var ahead := in_pack and Vector2(tx - x[i], tz - z[i]).length() > 7.0 and Vector2(tx, tz).distance_to(Vector2(x[i], z[i])) < _pack.distance_to(Vector2(tx, tz)) - _behind()
+		var behind := in_pack and _pack.distance_to(Vector2(x[i], z[i])) > _behind()
+		_walk(i, tx, tz, 0.8, _speed[i] * 0.6 if ahead else (_hurry(i, _pack) if behind else _speed[i]))
 	return true
 
 

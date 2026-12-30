@@ -67,6 +67,10 @@ var _push_z := PackedFloat32Array()
 var _stun := PackedInt32Array()
 var _cool := PackedFloat32Array()
 var _wind := PackedInt32Array()
+## The next corner on the way around a house, and whether there is one now.
+var _via_x := PackedFloat32Array()
+var _via_z := PackedFloat32Array()
+var _around := PackedByteArray()
 var _next_slice := 0
 var _due := 0.0
 var _turn := 0
@@ -94,11 +98,11 @@ func _init(where: Arena) -> void:
 func add(at: Vector3, turned: float, its_look: float, its_kind: int, its_health: float) -> int:
 	var i := count
 	count += 1
-	for a: PackedFloat32Array in [x, y, z, yaw, old_x, old_y, old_z, old_yaw, gait, pose, look, progress, health, _speed, _push_x, _push_z, _cool]:
+	for a: PackedFloat32Array in [x, y, z, yaw, old_x, old_y, old_z, old_yaw, gait, pose, look, progress, health, _speed, _push_x, _push_z, _cool, _via_x, _via_z]:
 		a.resize(count)
 	for a: PackedInt32Array in [kind, state, act, target, _stun, _wind, _next, _before, _square]:
 		a.resize(count)
-	for a: PackedByteArray in [alive, flash, _hit]:
+	for a: PackedByteArray in [alive, flash, _hit, _around]:
 		a.resize(count)
 	_square[i] = -1
 	_settle(i, at, turned, its_look, its_kind, its_health)
@@ -129,6 +133,7 @@ func _settle(i: int, at: Vector3, turned: float, its_look: float, its_kind: int,
 	_stun[i] = 0
 	_cool[i] = 0.0
 	_wind[i] = 0
+	_around[i] = 0
 	_enter_square(i)
 	fresh.append(i)
 
@@ -275,13 +280,26 @@ func _walk(i: int, tx: float, tz: float, stop: float, speed: float, stubborn := 
 	var dx := tx - px
 	var dz := tz - pz
 	var far := sqrt(dx * dx + dz * dz)
+	if arena.paths and far > stop:
+		if (_turn + i) % 3 == 0:
+			var to := arena.way(Vector2(px, pz), Vector2(tx, tz))
+			_around[i] = int(absf(to.x - tx) + absf(to.y - tz) > 0.01)
+			_via_x[i] = to.x
+			_via_z[i] = to.y
+		if _around[i]:
+			dx = _via_x[i] - px
+			dz = _via_z[i] - pz
+			far = sqrt(dx * dx + dz * dz)
+			stop = -1.0  # does not slow down at a corner
+			if far < 0.3:
+				_around[i] = 0
 	var ground := arena.surface(px, pz)
 	var climbing := ground - py > 0.15
 	var pace := 0.0
 	if far > stop:
 		pace = speed * minf((far - stop + 0.35) / 1.2, 1.0) * (0.35 if climbing else 1.0)
-		dx *= pace / far
-		dz *= pace / far
+		dx *= pace / maxf(far, 0.01)
+		dz *= pace / maxf(far, 0.01)
 	else:
 		dx = 0.0
 		dz = 0.0

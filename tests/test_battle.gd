@@ -4,12 +4,19 @@ extends "res://tests/test_base.gd"
 
 const STEP := 1.0 / 60.0
 
+## Following, charging: how wide the horde was, twice a second.
+var _spread: Array[Array] = [[], []]
+
 
 func run() -> void:
 	_parts()
+	_around_a_house()
 	var careful := _play(true, true)
 	check(careful.won(), "a careful lord wins (%s)" % _story(careful))
 	check(careful.most >= 15, "his army grew to %d" % careful.most)
+	var follow := _typical(_spread[0])
+	var charge := _typical(_spread[1])
+	check(follow < 5.0 and charge < 6.0, "the horde keeps together: mostly within %.1f m following, %.1f m charging" % [follow, charge])
 	var alone := _play(false, false)
 	check(alone.lost(), "alone against the village he falls (%s)" % _story(alone))
 	for b: Battle in [careful, alone]:
@@ -94,13 +101,34 @@ func _play(careful: bool, raises: bool) -> Battle:
 		b.strike = distance < 2.3
 		if distance < 5.0 and near >= 0 and b.people.kind[near] == People.Kind.GUARD:
 			b.ask_wave()
-		b.way = goal - at
+		b.way = b.field.way(at, goal) - at
 		if tick % 60 == 0 and careful:
 			b.order(Battle.Order.CHARGE if b.horde.alive_count >= 7 and distance < 14.0 else Battle.Order.FOLLOW)
 		if careful and b.lord.health < 35.0 and distance < 6.0 and b.horde.alive_count > 3:
 			b.way = at - Vector2(b.people.x[near], b.people.z[near])  # behind the horde
 		b.advance(STEP)
+		if tick % 30 == 0 and b.horde.alive_count >= 8:
+			_measure(b)
 	return b
+
+
+## How far from the middle of the horde nine tenths of it are.
+func _measure(b: Battle) -> void:
+	var middle := Vector2.ZERO
+	for i: int in b.horde.count:
+		if b.horde.alive[i]:
+			middle += Vector2(b.horde.x[i], b.horde.z[i]) / b.horde.alive_count
+	var far := PackedFloat32Array()
+	for i: int in b.horde.count:
+		if b.horde.alive[i]:
+			far.append(middle.distance_to(Vector2(b.horde.x[i], b.horde.z[i])))
+	far.sort()
+	_spread[1 if b.horde.charging else 0].append(far[int(far.size() * 0.9)])
+
+
+func _typical(of: Array) -> float:
+	of.sort()
+	return of[of.size() * 3 / 4]
 
 
 func _nearest_guard(b: Battle, at: Vector2) -> Vector2:
@@ -128,3 +156,19 @@ func _prey(b: Battle, at: Vector2, afraid: bool) -> Vector2:
 			best = d
 			out = p
 	return out
+
+
+## The horde behind a house comes around it to its lord.
+func _around_a_house() -> void:
+	var b := Battle.new()
+	for i: int in 12:
+		b.horde.raise(Vector3(-15 + i % 4, 0, -19.0 - i / 4), 0.0, i / 12.0, Horde.Kind.PEASANT)
+	for i: int in b.people.count:
+		b.people.hurt(i, 1000.0, 0.0, 0.0, 0.0)
+	b.lord.position = Vector3(-13, 0, -7)
+	_wait(b, 9.0)
+	var farthest := 0.0
+	for i: int in b.horde.count:
+		farthest = maxf(farthest, Vector2(b.horde.x[i] - b.lord.position.x, b.horde.z[i] - b.lord.position.z).length())
+	check(farthest < 7.0, "the whole horde comes around a house (the farthest %.1f m)" % farthest)
+	b.close()

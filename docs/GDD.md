@@ -42,6 +42,7 @@ do krypty, ulepszasz ją i próbujesz znowu.
 - **Wróg jest surowcem.** Na początku wskrzeszasz tylko świeże trupy; krypta odblokowuje kolejne rodzaje.
 - **Wielkość hordy:** na początku kilka do kilkunastu, w środku runu 100–200, pod stolicą 500–800, z szalonymi
   ulepszeniami do 1000.
+- **Trzyma się razem:** idzie w zwartej grupie za władcą, a w ataku poluje jak wataha na jeden wspólny cel.
 - **Limit armii:** władca utrzyma tylko określoną moc nieumarłych. Limit rośnie w trakcie runu.
 - **[P]** Z kogo powstał, takim jest nieumarłym:
 
