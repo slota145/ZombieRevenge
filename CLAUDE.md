@@ -12,6 +12,14 @@
 - Zróżnicowany świat.
 - Grafika voxelowa, jak w grze autora NewHaven. Można używać assetów z NewHaven.
 - Narzędzia: Godot 4.7.2 i Blender.
+- Gracz steruje władcą osobiście, armia idzie za nim.
+- Platformy: PC i telefon.
+- Klimat: mroczny świat z głupkowatymi zombiakami.
+
+## Rozważamy (jeszcze nieustalone)
+
+- Roguelike z ulepszeniami pomiędzy runami (pomysł autora).
+- Limit wielkości armii (propozycja Claude).
 
 ## Stan
 
