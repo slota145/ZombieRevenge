@@ -66,9 +66,10 @@
   karcie graficznej. Nie dodawaj węzła na postać.
 - Run: `src/battle/battle.gd` to zasady bez obrazu, `battle_scene.gd` obraz i sterowanie. Świat składa `field.gd` z
   kawałków w `pieces.gd`, ulepszenia są w `upgrades.gd`, bossowie dziedziczą
-  po `boss.gd` (`huntsman.gd`, `paladin.gd`), dzwony to `bell.gd`, strzały myśliwych i łuczników to `arrows.gd`. Jeden `Battle` to jedna strefa; `next()` przenosi run dalej. Po zmianie liczb puść
+  po `boss.gd` (`huntsman.gd`, `paladin.gd`, `executioner.gd`), dzwony to `bell.gd`, strzały myśliwych i łuczników to `arrows.gd`. Jeden `Battle` to jedna strefa; `next()` przenosi run dalej. Po zmianie liczb puść
   `tests/test_battle.gd`: bot gra w nim cztery runy i wypisuje, jak mu poszło (ma wygrywać, ale nie z pełnym zdrowiem).
-  Zrzuty: `tools/screenshot.sh <folder> 1600x720 battle`, farmy z `FARMS=1` z przodu. Farmy sprawdza `tests/test_farms.gd`.
+  Zrzuty: `tools/screenshot.sh <folder> 1600x720 battle`, farmy z `FARMS=1` z przodu. Farmy sprawdza `tests/test_farms.gd`, miasto
+  `tests/test_city.gd` (zdjęcia: `CITY=1`). W mieście `Arena.narrow` pilnuje, żeby nikt nie widział, nie bił i nie ustawiał się przez domy.
 - Zapis runu: `src/battle/saved_run.gd` sam zapisuje wszystkie zmienne `Battle`, władcy, obu tłumów, bossa i dzwonów, więc nowa
   zwykła zmienna nie wymaga niczego. Nowa tablica obiektów (jak sidła) wymaga dopisania. Numerów w `enum` ulepszeń, krypty i
   rodzajów trupów nie przestawiamy, nowe dodajemy na końcu. Testy ustawiają własny `SavedRun.file`.
@@ -82,5 +83,6 @@
 P0 i P1 zrobione. Telefon autora (Galaxy S25 Ultra) ciągnie 1500 zombiaków w 119 kl./s z cieniami; słabszych telefonów nie
 sprawdziliśmy. P2 (walka) autorowi się podoba, horda trzyma się razem. P3 (mały run) też („run fajny"),
 po nim doszły poziomy i rzadkość ulepszeń, mróz, strach i samowskrzeszanie; autorowi się podobają. P4 (mała krypta) też („krypta
-super"). P5 (farmy, Paladyn, brama między strefami, Zbyszek, skrót) też („farmy super"). Zapis w trakcie runu, Pamięć mięśni i
-myśliwi w lesie zrobione, czekają na ocenę autora. Następna propozycja: miasto z wąskimi uliczkami. Test hordy jest w ustawieniach.
+super"). P5 (farmy, Paladyn, brama między strefami, Zbyszek, skrót) też („farmy super"). Zapis w trakcie runu działa.
+Pamięć mięśni autorowi się podoba („włócznie super"). Miasto z Katem zrobione, czeka na ocenę autora. Następna propozycja:
+zamek z murami, na które horda wchodzi po sobie. Test hordy jest w ustawieniach.

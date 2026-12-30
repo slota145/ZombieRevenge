@@ -21,12 +21,12 @@ const MOST_PEOPLE := 230
 const RISES_IN := 1.8
 const RISES_WITH := 60.0
 
-## Who starts in a farther place gets this many choices and this much room at once: less than he would have gathered on the way.
+## Who starts in a farther place gets this many choices and this much room for every place he left out: less than he would have gathered on the way.
 const SHORTCUT_CHOICES := 2
 const SHORTCUT_ROOM := 8
 ## With one place behind him he gets some breath.
 const REST := 40.0
-const GUARDS: Array[float] = [1.0, 1.3]
+const GUARDS: Array[float] = [1.0, 1.3, 1.5]
 
 ## The map is made from it.
 var number := 1
@@ -118,14 +118,16 @@ func _init(map := 1, crypt: Dictionary[Crypt.Id, int] = {}, place := Field.Place
 	if place == Field.Place.WOOD:
 		huntsman = Huntsman.new(people, field.lair, number)
 		boss = huntsman
-	else:
+	elif place == Field.Place.FARMS:
 		boss = Paladin.new(people, field.lair)
+	else:
+		boss = Executioner.new(people, field.lair)
 	if before:
 		_take_over(before)
 	else:
 		if place != Field.Place.WOOD:
-			_owed = SHORTCUT_CHOICES
-			start_room = SHORTCUT_ROOM
+			_owed = SHORTCUT_CHOICES * place
+			start_room = SHORTCUT_ROOM * place
 		if crypt.get(Crypt.Id.ZBYSZEK, 0) > 0:
 			horde.raise(lord.position + Vector3(1.6, 0, 0.6), PI, 0.3, Horde.Kind.ZBYSZEK)
 
@@ -474,7 +476,7 @@ func _hit(reach: float, wide: float, damage: float, push: float, stun: int) -> v
 	for i: int in people.count:
 		if people.alive[i]:
 			var to := Vector2(people.x[i] - lord.position.x, people.z[i] - lord.position.z)
-			if to.length() < reach and (to.length() < 0.7 or to.normalized().dot(ahead) > wide):
+			if to.length() < reach and (to.length() < 0.7 or to.normalized().dot(ahead) > wide) and (not field.narrow or field.clear(Vector2(lord.position.x, lord.position.z), Vector2(people.x[i], people.z[i]))):
 				_strike_one(i, damage, push, stun)
 
 

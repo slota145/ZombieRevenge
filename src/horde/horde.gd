@@ -77,6 +77,10 @@ var _place_z := PackedFloat32Array()
 ## Height of the place in the pile.
 var _lies_at := PackedFloat32Array()
 var _rest := PackedFloat32Array()
+## In narrow streets: where he can really stand, instead of his place in the crowd; and when to look for prey again.
+var _spot_x := PackedFloat32Array()
+var _spot_z := PackedFloat32Array()
+var _prey_in := 0.0
 var _free := PackedInt32Array()
 
 
@@ -97,12 +101,14 @@ func _init(where: Arena, how_many: int, start: Vector3) -> void:
 
 func add(at: Vector3, turned: float, its_look: float, its_kind: int, its_health: float) -> int:
 	var i := super(at, turned, its_look, its_kind, its_health)
-	for a: PackedFloat32Array in [_place_x, _place_z, _lies_at, _rest]:
+	for a: PackedFloat32Array in [_place_x, _place_z, _lies_at, _rest, _spot_x, _spot_z]:
 		a.resize(count)
 	# places around the middle of the crowd, like seeds in a sunflower
 	var r := 0.62 * sqrt(i + 0.5)
 	_place_x[i] = r * cos(i * 2.39996)
 	_place_z[i] = r * sin(i * 2.39996)
+	_spot_x[i] = at.x
+	_spot_z[i] = at.z
 	_speed[i] = _rng.randf_range(2.5, 3.7) * haste
 	state[i] = State.FOLLOW
 	return i
@@ -117,6 +123,8 @@ func raise(at: Vector3, turned: float, its_look: float, its_kind: int) -> int:
 		i = _free[_free.size() - 1]
 		_free.resize(_free.size() - 1)
 		_settle(i, at, turned, its_look, its_kind, HEALTH[its_kind])
+		_spot_x[i] = at.x
+		_spot_z[i] = at.z
 	health[i] *= tough * hard * (veteran if its_kind == Kind.ZBYSZEK else 1.0)
 	_speed[i] = _rng.randf_range(2.5, 3.7) * haste * (1.2 if its_kind == Kind.SKELETON else 1.0)
 	state[i] = State.RISING
@@ -158,6 +166,12 @@ func give(many: int) -> void:
 			if many > 0 and alive[i] and kind[i] != Kind.ZBYSZEK and headless[i] == headless_ones:
 				many -= 1
 				_fall_apart(i)
+
+
+## The axe of the Executioner: no fighting on without a head, no explosion.
+func behead(i: int) -> void:
+	_fall_apart(i)
+	events.append([&"pop", Vector3(x[i], y[i] + 1.6, z[i])])
 
 
 func _fall_apart(i: int) -> void:
@@ -221,6 +235,7 @@ func advance(delta: float) -> PackedInt32Array:
 	var to := _camp - Vector2(leader.x, leader.z)
 	_camp = Vector2(leader.x, leader.z) + to.limit_length(_behind())
 	if charging and foes:
+		_prey_in -= delta
 		_lead_pack()
 	return super(delta)
 
@@ -234,15 +249,20 @@ func _lead_pack() -> void:
 			many += 1
 	_pack = sum / many if many > 0 else Vector2(leader.x, leader.z)
 	# another prey when this one is gone or somebody else is much closer
+	var gone := prey == NOBODY or not foes.alive[prey] or Vector2(foes.x[prey] - leader.x, foes.z[prey] - leader.z).length() > HUNT
+	if arena.narrow and _prey_in > 0.0 and not gone:
+		return
+	_prey_in = 0.4
 	var closest := NOBODY
 	var least := INF
 	for i: int in foes.count:
 		if foes.alive[i] and Vector2(foes.x[i] - leader.x, foes.z[i] - leader.z).length_squared() < HUNT * HUNT:
 			var d := _pack.distance_squared_to(Vector2(foes.x[i], foes.z[i]))
+			if arena.narrow and d < least and not arena.clear(Vector2(leader.x, leader.z), Vector2(foes.x[i], foes.z[i])) and not arena.clear(_pack, Vector2(foes.x[i], foes.z[i])):
+				d *= 9.0  # somewhere behind the houses
 			if d < least:
 				least = d
 				closest = i
-	var gone := prey == NOBODY or not foes.alive[prey] or Vector2(foes.x[prey] - leader.x, foes.z[prey] - leader.z).length() > HUNT
 	if gone or least < _pack.distance_squared_to(Vector2(foes.x[prey], foes.z[prey])) * 0.36:
 		prey = closest
 
@@ -251,7 +271,23 @@ func _behind() -> float:
 	return 1.6 + 0.62 * sqrt(alive_count)
 
 
+## Between houses the crowd flows into the streets around its leader: whose place is behind a wall comes closer to the
+## middle, as close as he has to.
+func _find_spot(i: int) -> void:
+	var lead := Vector2(leader.x, leader.z)
+	var middle := _camp if arena.clear(lead, _camp) else lead
+	var off := Vector2(_place_x[i], _place_z[i])
+	for part: float in [1.0, 0.75, 0.5, 0.25, 0.0]:
+		var at := middle + off * part
+		if part == 0.0 or arena.clear(middle, at) and arena.surface(at.x, at.y) <= Arena.CLIMB:
+			_spot_x[i] = at.x
+			_spot_z[i] = at.y
+			return
+
+
 func _place_in_crowd(i: int) -> Vector2:
+	if arena.narrow:
+		return Vector2(clampf(_spot_x[i], -arena.half_wide + 0.5, arena.half_wide - 0.5), clampf(_spot_z[i], arena.far + 0.5, arena.near - 0.5))
 	return Vector2(clampf(_camp.x + _place_x[i], -arena.half_wide + 0.5, arena.half_wide - 0.5),
 		clampf(_camp.y + _place_z[i], arena.far + 0.5, arena.near - 0.5))
 
@@ -293,6 +329,8 @@ func _think(i: int) -> void:
 		State.OVER:
 			_walk(i, clampf(storm_x + _place_x[i] * 0.9, -arena.half_wide + 1.0, arena.half_wide - 1.0), -15.5 + clampf(_place_z[i] * 0.6, -7.0, 5.0), 0.35, _speed[i])
 		_:
+			if arena.narrow and (_turn + i) % 3 == 0:
+				_find_spot(i)
 			if foes and _attack(i, now == State.CHARGE):
 				return
 			var place := _place_in_crowd(i)
@@ -372,6 +410,8 @@ func _attack(i: int, in_pack: bool) -> bool:
 		var middle := _pack if in_pack else Vector2(leader.x, leader.z)
 		var leash := PACK + _behind() if in_pack else LEASH
 		if middle.distance_to(Vector2(foes.x[who], foes.z[who])) > leash:
+			who = NOBODY
+		elif arena.narrow and who != prey and not arena.clear(Vector2(x[i], z[i]), Vector2(foes.x[who], foes.z[who])):
 			who = NOBODY
 	if who < 0 and in_pack:
 		who = prey

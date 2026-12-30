@@ -18,8 +18,8 @@ func run() -> void:
 		if not a.cleared():
 			continue
 		var b := _play(0, true, true, 38, a.next(number + 50))
-		print("      from the wood %d to the farms: %s, %s" % [number, "won" if b.won() else "lost", _story(b)])
-		won += int(b.won())
+		print("      from the wood %d to the farms: %s, %s" % [number, "won" if b.cleared() else "lost", _story(b)])
+		won += int(b.cleared())
 		a.close()
 		b.close()
 	check(won >= 1, "a careful lord can win both places (%d of %d tried)" % [won, tried])
@@ -99,7 +99,7 @@ func _paladin() -> void:
 	check(p.takes() > 1.0, "then everything hurts him more")
 	b.people.hurt(p.me, 1e6, 0.0, 0.0, 0.0)
 	b.advance(STEP)
-	check(b.won(), "the Paladin fallen: the run is won")
+	check(b.cleared() and not b.won() and b.gate_open, "the Paladin fallen: the gate to the city opens")
 	b.close()
 
 

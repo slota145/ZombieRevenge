@@ -131,8 +131,11 @@ func _play(number: int, careful: bool, raises: bool, enough := 20, from: Battle 
 		if tick % 10 == 0 or at.distance_to(_step) < 0.4:
 			_step = b.field.way(at, goal)
 		b.way = _step - at
-		if tick % 60 == 0 and careful:
-			b.order(Battle.Order.CHARGE if many >= 5 and distance < 14.0 else Battle.Order.FOLLOW)
+		var away := b.boss is Executioner and b.boss.wide > 0.0
+		if away and careful:
+			b.order(Battle.Order.FOLLOW)  # out of the reach of his axe
+		if tick % (20 if b.boss is Executioner and b.boss.awake else 60) == 0 and careful:
+			b.order(Battle.Order.CHARGE if not away and many >= 5 and distance < 14.0 else Battle.Order.FOLLOW)
 		if careful and b.lord.health < 45.0 and distance < 7.0 and many > 3:
 			b.way = at - Vector2(b.people.x[near], b.people.z[near])  # behind the horde
 		if b.boss.wide > 0.0 and at.distance_to(b.boss.spot) < b.boss.wide + 0.4:

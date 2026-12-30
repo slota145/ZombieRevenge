@@ -150,6 +150,10 @@ def battle():
     save("bow", np.sin(2 * np.pi * (460 * x - 500 * x ** 2)) * np.exp(-x * 30) + band(len(x), 2000, 7000) * np.exp(-((x - .07) / .04) ** 2) * .4, .35)
     x = t(.5)  # a frying pan meets a head
     save("bonk", sum(np.sin(2 * np.pi * f * x) * np.exp(-x * d) for f, d in [(520, 9), (1130, 12), (1720, 18), (2650, 26)]) * .5 + np.sin(2 * np.pi * 140 * x) * np.exp(-x * 35), .5)
+    x = t(.6)  # a great axe flies around
+    save("whirl", band(len(x), 250, 2200) * np.sin(np.pi * x / .6) ** 2 * (1 + .6 * np.sin(2 * np.pi * 7 * x)), .6)
+    x = t(.35)  # and comes down on a block of wood
+    save("chop", np.sin(2 * np.pi * (170 * x - 160 * x ** 2)) * np.exp(-x * 20) + band(len(x), 500, 3500) * np.exp(-x * 45), .6)
     x = t(.7)  # old bones put themselves together: a rattle of dry knocks
     save("skeleton", sum(np.sin(2 * np.pi * f * np.maximum(x - d, 0)) * np.exp(-np.maximum(x - d, 0) * 55) * (x > d)
                       for f, d in [(620, 0), (840, .07), (560, .13), (980, .2), (700, .25), (1150, .33), (640, .38), (900, .46), (1300, .5)]), .4)

@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled;
 
 uniform vec3 lord = vec3(0.0);
+uniform float hole = 2.6; // how wide
 
 varying vec3 place;
 
@@ -16,9 +17,9 @@ void fragment() {
 		vec3 to = lord - CAMERA_POSITION_WORLD;
 		float along = dot(place - CAMERA_POSITION_WORLD, to) / dot(to, to);
 		float aside = length(place - CAMERA_POSITION_WORLD - to * along);
-		if (along < 0.96 && aside < 2.6) {
+		if (along < 0.96 && aside < hole) {
 			ivec2 dot_at = ivec2(FRAGCOORD.xy / 2.0) % 2;
-			if (aside < 2.0 ? dot_at != ivec2(0) : dot_at.x == dot_at.y) {
+			if (aside < hole - 0.6 ? dot_at != ivec2(0) : dot_at.x == dot_at.y) {
 				discard;
 			}
 		}

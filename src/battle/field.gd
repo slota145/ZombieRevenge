@@ -1,13 +1,13 @@
 class_name Field
 extends Arena
-## One place of a run: the wood with a farm in it, or the farms; three pieces wide and five long, put together at random
-## from Pieces. The lord comes from the south; the boss waits in the north. Houses and trees stand in the way; no walls yet.
+## One place of a run: the wood with a farm in it, the farms, or the city with its narrow streets; three pieces wide and five long, put together at random
+## from Pieces. The lord comes from the south; the boss waits in the north. Houses and trees stand in the way.
 
-enum Place { WOOD, FARMS }
+enum Place { WOOD, FARMS, CITY }
 
-enum Zone { WOOD, FARM }
+enum Zone { WOOD, FARM, CITY }
 
-const NAMES: Array[String] = ["Las", "Farmy"]
+const NAMES: Array[String] = ["Las", "Farmy", "Miasto"]
 const BLOCK := 0.5
 const PIECE := 30.0
 const COLUMNS := 3
@@ -35,11 +35,14 @@ var zones := PackedInt32Array()
 var _blocks := PackedFloat32Array()
 var _wide_blocks := 0
 var _deep_blocks := 0
+## In the city: for every square the nearest one in a street, so that nobody looks for a way into a house.
+var _street := PackedInt32Array()
 
 
 func _init(number := 1, which := Place.WOOD) -> void:
 	super(0.0)
 	place = which
+	narrow = place == Place.CITY
 	half_wide = PIECE * COLUMNS * 0.5
 	near = PIECE * ROWS * 0.5
 	far = -near
@@ -50,14 +53,19 @@ func _init(number := 1, which := Place.WOOD) -> void:
 	rng.seed = number
 	if place == Place.WOOD:
 		_put_together(rng)
-	else:
+	elif place == Place.FARMS:
 		_put_farms_together(rng)
+	else:
+		_put_city_together(rng)
 	for h: Array in houses:
 		_block(h[0], h[1], h[2], h[3], 4.0)
 	for t: Array in things:
 		_block(t[1], t[2], t[3], t[3], t[4])
-	_plant(rng)
+	if not narrow:
+		_plant(rng)
 	_find_paths()
+	if narrow:
+		_find_streets()
 
 
 ## The middle of a piece; row 0 is in the south.
@@ -122,6 +130,31 @@ func _put_farms_together(rng: RandomNumberGenerator) -> void:
 				piece = bell.pop_back()
 			else:
 				piece = farm.pop_back()
+			var chest := _put(piece, middle_of(c, row), -1.0 if rng.randf() < 0.5 else 1.0)
+			if chest != Vector2.INF:
+				chest_places.append(chest)
+	for n: int in mini(3, chest_places.size()):
+		chests.append(chest_places.pop_at(rng.randi() % chest_places.size()))
+
+
+## Two bells on squares; streets run between all the pieces.
+func _put_city_together(rng: RandomNumberGenerator) -> void:
+	var easy := _shuffled(Pieces.EASY_CITY, rng)
+	var bell := _shuffled(Pieces.BELL_CITY, rng)
+	var city := _shuffled(Pieces.CITY, rng) + _shuffled(Pieces.CITY, rng)
+	var bell_rows: Array[int] = [1 + rng.randi() % 2, 3]
+	var chest_places: Array[Vector2] = []
+	for row: int in ROWS:
+		var bell_at := rng.randi() % COLUMNS if row in bell_rows else -1
+		for c: int in COLUMNS:
+			zones.append(Zone.CITY)
+			var piece: Dictionary
+			if row == 0:
+				piece = Pieces.START_CITY if c == 1 else easy.pop_back()
+			elif row == ROWS - 1 and c == 1:
+				piece = Pieces.SCAFFOLD
+			else:
+				piece = bell.pop_back() if c == bell_at else city.pop_back()
 			var chest := _put(piece, middle_of(c, row), -1.0 if rng.randf() < 0.5 else 1.0)
 			if chest != Vector2.INF:
 				chest_places.append(chest)
@@ -212,6 +245,38 @@ func _find_paths() -> void:
 		for i: int in _wide_blocks:
 			if _blocks[j * _wide_blocks + i] > CLIMB:
 				paths.set_point_solid(Vector2i(floori(-half_wide + i * BLOCK), floori(far + j * BLOCK)))
+
+
+## Spreads from the start through the streets, then from the streets into the houses.
+func _find_streets() -> void:
+	var wide := paths.region.size.x
+	var deep := paths.region.size.y
+	_street.resize(wide * deep)
+	_street.fill(-1)
+	var first := (int(start.z) - paths.region.position.y) * wide + int(start.x) - paths.region.position.x
+	var row := PackedInt32Array([first])
+	_street[first] = first
+	for into_houses: bool in [false, true]:
+		var k := 0
+		while k < row.size():
+			var at := row[k]
+			k += 1
+			for way: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN] as Array[Vector2i]:
+				var i := at % wide + way.x
+				var j := at / wide + way.y
+				if i < 0 or j < 0 or i >= wide or j >= deep or _street[j * wide + i] >= 0:
+					continue
+				if into_houses or not paths.is_point_solid(paths.region.position + Vector2i(i, j)):
+					_street[j * wide + i] = _street[at] if into_houses else j * wide + i
+					row.append(j * wide + i)
+
+
+func _open_square(at: Vector2) -> Vector2i:
+	if _street.is_empty():
+		return super(at)
+	var here := Vector2i(at.floor()).clamp(paths.region.position, paths.region.end - Vector2i.ONE) - paths.region.position
+	var found := _street[here.y * paths.region.size.x + here.x]
+	return paths.region.position + Vector2i(found % paths.region.size.x, found / paths.region.size.x)
 
 
 ## A free place about this far from there, or INF.

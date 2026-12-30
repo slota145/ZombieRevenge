@@ -7,13 +7,13 @@ extends Crowd
 enum State { CALM, FLEE, FIGHT, DEAD, GONE }
 ## How somebody looks because of the horde; the shader knows the same numbers.
 enum Mood { NONE, COLD, FROZEN, SCARED }
-enum Kind { PEASANT, GUARD, HUNTSMAN, PALADIN, HUNTER }
+enum Kind { PEASANT, GUARD, HUNTSMAN, PALADIN, HUNTER, EXECUTIONER }
 
-const HEALTH: Array[float] = [30.0, 70.0, Huntsman.HEALTH, Paladin.HEALTH, 42.0]
+const HEALTH: Array[float] = [30.0, 70.0, Huntsman.HEALTH, Paladin.HEALTH, 42.0, Executioner.HEALTH]
 const DAMAGE := 13.0
 const REACH := 1.7
 const STRIKE_EVERY := 1.25
-const SOULS: Array[int] = [1, 2, 25, 40, 2]
+const SOULS: Array[int] = [1, 2, 25, 40, 2, 60]
 const PEASANT_SEES := 7.5
 const GUARD_SEES := 10.0
 ## A scream is heard this far.
@@ -112,7 +112,7 @@ func arrive(from: Vector2, least: float, most: float, many: int) -> Vector2:
 
 
 func is_boss(i: int) -> bool:
-	return kind[i] == Kind.HUNTSMAN or kind[i] == Kind.PALADIN
+	return kind[i] == Kind.HUNTSMAN or kind[i] == Kind.PALADIN or kind[i] == Kind.EXECUTIONER
 
 
 ## The body has got up as one of the undead.
@@ -137,7 +137,7 @@ func bodies_near(px: float, pz: float, within: float) -> PackedInt32Array:
 
 ## A boss behind his shield does not feel much, and no blow stops him.
 func hurt(i: int, damage: float, from_x: float, from_z: float, push: float, stun := 1) -> void:
-	if kind[i] == Kind.PALADIN:
+	if kind[i] == Kind.PALADIN or kind[i] == Kind.EXECUTIONER:
 		if not boss.open():
 			events.append([&"clang", Vector3(x[i], 1.6, z[i])])
 		super(i, damage * boss.takes(), from_x, from_z, push * boss.moves(), 0)
@@ -304,14 +304,20 @@ func _call_guards(px: float, pz: float, danger: Vector2, within: float) -> void:
 
 ## The place of the nearest of the undead within sight, or INF. Also keeps who it is in target.
 func _danger(i: int, sees: float) -> Vector2:
-	var to_lord := Vector2(lord.position.x - x[i], lord.position.z - z[i]).length() if lord.health > 0.0 else INF
+	var here := Vector2(x[i], z[i])
+	var at_lord := Vector2(lord.position.x, lord.position.z)
+	var to_lord := here.distance_to(at_lord) if lord.health > 0.0 else INF
+	if arena.narrow and to_lord < sees and not arena.clear(here, at_lord):
+		to_lord = INF
 	var who := horde.nearest(x[i], z[i], minf(sees, to_lord))
+	if who >= 0 and arena.narrow and not arena.clear(here, Vector2(horde.x[who], horde.z[who])):
+		who = NOBODY
 	if who >= 0:
 		target[i] = who
 		return Vector2(horde.x[who], horde.z[who])
 	if to_lord < sees:
 		target[i] = LORD
-		return Vector2(lord.position.x, lord.position.z)
+		return at_lord
 	target[i] = NOBODY
 	return Vector2.INF
 

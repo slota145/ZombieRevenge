@@ -80,20 +80,23 @@ armia, ulepszenia, limit i dusze. Alarm liczy się tam od zera.
 - **[P] Farmy (P5):** około 90 ludzi, strażnicy o 30% silniejsi. Trzy dzwony: uciekający chłop biegnie do najbliższego i dzwoni
   do trzech razy, a każde uderzenie to +6 alarmu i strażnicy z okolicy. Dzwon można rozwalić kosturem.
 
+- **[P] Miasto:** około 100 ludzi, strażnicy o 50% silniejsi, dwa dzwony, kilku łuczników. Kamienice stoją gęsto, a między nimi są
+  uliczki i place. Przez domy nikt nie widzi ani nie bije, a horda rozlewa się po ulicach wokół władcy.
+
 **[P]** Lista stref (autor podał przykład: las, farmy, miasta, zamki, stolica):
 
 | Strefa | Problem |
 |---|---|
 | Las | mało ludzi, polujesz na pojedyncze ofiary |
 | Farmy | dużo słabych trupów, ale dzwon wzywa pomoc |
-| Miasto | wąskie uliczki, horda się korkuje |
+| Miasto (jest) | wąskie uliczki, horda się korkuje |
 | Klasztor | kapłani odsyłają nieumarłych do ziemi |
 | Zamek | mury, łucznicy i brama |
 | Stolica | wszystko naraz |
 
 - **Alarm:** rośnie z czasem i hałasem, a z nim siła patroli. Zwiedzanie jest dozwolone, ale kosztuje.
 - **Skróty:** po pokonaniu bossa możesz zaczynać od dalszej strefy, ale z mniejszą liczbą ulepszeń.
-  Są od P5: start wybiera się w krypcie. **[P]** Na farmach zaczynasz sam, z dwoma ulepszeniami i limitem większym o 8.
+  Są od P5: start wybiera się w krypcie. **[P]** Na farmach zaczynasz sam, z dwoma ulepszeniami i limitem większym o 8, w mieście z czterema i o 16.
 - **[P]** Strefa składa się losowo z ręcznie zrobionych kawałków, żeby las się nie znudził. Tak działa P3: 15 kawałków
   po 30 m, las z pasem farmy, na północy polana Łowczego.
 - **[P] Alarm w P3:** pasek 0–100. Rośnie z czasem, od krzyków, rogów, fali i wybuchów. Co 20 punktów przychodzi patrol
@@ -110,11 +113,17 @@ każdy ma słabość.
 |---|---|---|
 | Łowczy (las) | strzela z daleka, zastawia sidła | zapędzić w róg |
 | Paladyn (farmy) | rozwala po kilka zombiaków naraz | związać walką osobiście |
+| Kat (miasto) | toporem ścina do 7 zombiaków naraz i dobija leżące trupy | odwołać hordę przed zamachem, wrócić, gdy łapie oddech |
 | Inkwizytor (klasztor) | pali zwłoki | wskrzeszać szybciej, niż pali |
 
 **Łowczy w P3 [P]:** celuje (czerwona linia, można uskoczyć), ucieka, zostawia sidła i odkopuje tych, którzy go obskoczą.
 Po długim biegu musi złapać oddech i wtedy da się go dopaść. W połowie zdrowia wzywa trzech strażników i strzela po trzy
 strzały naraz.
+
+**Kat (autor zatwierdził pomysł, liczby to [P]):** 6000 zdrowia. Zamach trwa 1,5 s i pokazuje go czerwone koło. Ścięci nie wstają nawet
+z ulepszeniem „Zgubiona głowa"; Zbyszka ratuje garnek. Potem Kat 2,4 s łapie oddech i dostaje prawie trzy razy mocniej niż zwykle.
+Między zamachami chodzi do świeżych trupów i ścina je, żeby nie dało się ich wskrzesić. Od połowy zdrowia woła czterech strażników
+i kręci młynek dwa razy.
 
 **Paladyn w P5 [P]:** za tarczą bierze od hordy tylko ćwierć obrażeń i miażdży po kilka zombiaków. Gdy władca uderzy go osobiście,
 opuszcza tarczę i chce pojedynku: bije w czerwone koło (można uskoczyć), a potem młot więźnie w ziemi i horda ma chwilę na atak.
@@ -149,7 +158,7 @@ Wybierasz 1 z 3. Wybór jest po 3, 8, 14, 21, 29, 38, 48 i 60 pokonanych oraz ze
 
 ### W krypcie (na stałe, za dusze)
 
-Dusze zostawia każdy pokonany: chłop 1, strażnik 2, Łowczy 25, Paladyn 40. Zostają też po przegranej. Liczby są w `src/crypt/crypt.gd`.
+Dusze zostawia każdy pokonany: chłop 1, strażnik 2, Łowczy 25, Paladyn 40, Kat 60. Zostają też po przegranej. Liczby są w `src/crypt/crypt.gd`.
 
 - **Stare Kości** (jest, 50 dusz): WSTAŃ! działa też na groby. **[P]** Szkielety są szybkie i kruche, a groby odpowiadają
   dopiero, gdy władca ma już kogoś w armii, żeby pierwszych rekrutów dalej kładł własnoręcznie.
@@ -205,7 +214,7 @@ podbicia `BASE_LEVEL`; pilnuje tego CI.
 | **P5. Dalej niż las** ✅ | farmy z dzwonami, Paladyn, brama między strefami, Zbyszek, skrót | druga strefa gra się inaczej niż las |
 
 P0 jest pierwszy, bo dzięki niemu każdy następny etap trafia na telefon jednym przyciskiem.
-Po P5 doszedł zapis w trakcie runu, a potem Pamięć mięśni i myśliwi w lesie (zrobione, autor sprawdza).
+Po P5 doszedł zapis w trakcie runu, a potem Pamięć mięśni i myśliwi w lesie („włócznie super"), a teraz miasto z Katem (zrobione, autor sprawdza).
 
 Po P4 decydujemy, czy gra bawi i co zmienić, zanim zaczniemy robić więcej treści.
 

@@ -14,6 +14,8 @@ const SOUNDS: Dictionary[StringName, AudioStream] = {
 	&"bell": preload("res://assets/sounds/bell.ogg"), &"clang": preload("res://assets/sounds/clang.ogg"), &"broken": preload("res://assets/sounds/bell.ogg"), &"slam": preload("res://assets/sounds/slam.ogg"),
 	&"gate": preload("res://assets/sounds/raise.ogg"), &"zbyszek": preload("res://assets/sounds/groan.ogg"),
 	&"bow": preload("res://assets/sounds/bow.ogg"), &"bonk": preload("res://assets/sounds/bonk.ogg"), &"hunter": preload("res://assets/sounds/gasp.ogg"),
+	&"executioner": preload("res://assets/sounds/alarm.ogg"), &"verdict": preload("res://assets/sounds/bell.ogg"), &"axe": preload("res://assets/sounds/whistle.ogg"), &"whirl": preload("res://assets/sounds/whirl.ogg"),
+	&"tired": preload("res://assets/sounds/puff.ogg"), &"chopped": preload("res://assets/sounds/chop.ogg"),
 	&"grave": preload("res://assets/sounds/skeleton.ogg"),
 	&"second": preload("res://assets/sounds/bones.ogg"), &"risen": preload("res://assets/sounds/raise.ogg"),
 }
@@ -490,6 +492,22 @@ func _show_events() -> void:
 				_effects.bits(at, Color("#8a7a5c"), 14, 6.0)
 			&"prayer":
 				_tell("Paladyn woła braci i bierze większy zamach!")
+			&"executioner":
+				_tell("Kat! Gdy bierze zamach, wołaj DO MNIE! i uciekaj z czerwonego koła. Kogo zetnie, ten już nie wstanie.")
+				_news = 7.0
+			&"axe":
+				_tell("Zamach! Odwołaj hordę!")
+			&"tired":
+				_effects.bits(at, Color("#e8ecf0"), 8, 1.5)
+				_tell("Kat łapie oddech. ATAK!")
+			&"whirl":
+				_effects.ring(at, battle.boss.wide if battle.boss.wide > 0.0 else Executioner.WHIRL_WIDE)
+			&"verdict":
+				_tell("Kat woła pomocników i teraz kręci młynek dwa razy!")
+				_news = 5.0
+			&"chopped":
+				_effects.bits(at, MenuFigures.BONE, 10, 4.0)
+				_tell("Kat ściął leżącego! Wskrzeszaj szybciej, zanim zrobi to następnemu.")
 			&"clang":
 				_effects.bits(at, Color("#ffe08a"), 5, 4.0)
 			&"bell":
@@ -514,7 +532,7 @@ func _show_events() -> void:
 			&"hunter":
 				if not _met_hunter:
 					_met_hunter = true
-					_tell("Myśliwy! Trzyma się z daleka i strzela. Podbiegnij do niego albo wyślij hordę.")
+					_tell(("Łucznik!" if battle.field.place == Field.Place.CITY else "Myśliwy!") + " Trzyma się z daleka i strzela. Podbiegnij do niego albo wyślij hordę.")
 			&"patrol":
 				_tell("Alarm rośnie: idzie po Ciebie patrol!")
 			&"chest":
@@ -582,6 +600,8 @@ func _say() -> void:
 		hint.text = "ATAK! wyśle hordę na żywych, a DO MNIE! zawoła ją z powrotem."
 	elif battle.field.place == Field.Place.FARMS and battle.seconds < _arrived + 9.0:
 		hint.text = "Farmy! Dużo chłopów, ale nie daj im dobiec do dzwonu."
+	elif battle.field.place == Field.Place.CITY and battle.seconds < _arrived + 9.0:
+		hint.text = "Miasto! W wąskich uliczkach horda się korkuje, więc walcz na placach."
 	elif not battle.boss.awake and battle.most < 20:
 		hint.text = "Czerwona strzałka prowadzi do bossa: to %s. Zbierz większą hordę, zajrzyj po skrzynie i ruszaj." % battle.boss.title()
 	else:
@@ -590,8 +610,8 @@ func _say() -> void:
 
 func _show_end() -> void:
 	var won := battle.won()
-	end = MenuPanel.new("Farmy są Twoje!" if won else "Kupka kości")
-	end.add_text("Paladyn pokonany, las i farmy zdobyte. Dalej jest miasto, ale jego bramy jeszcze się budują." if won else "Koniec drogi: %s. Kości do kości, korona na głowę i jeszcze raz." % Field.NAMES[battle.field.place].to_lower(), 21, UiStyle.FADED)
+	end = MenuPanel.new("Miasto jest Twoje!" if won else "Kupka kości")
+	end.add_text("Kat pokonany: las, farmy i miasto zdobyte. Dalej są zamki, ale ich mury jeszcze się budują." if won else "Koniec drogi: %s. Kości do kości, korona na głowę i jeszcze raz." % Field.NAMES[battle.field.place].to_lower(), 21, UiStyle.FADED)
 	if won:
 		Crypt.conquer(battle.field.place)
 	if battle.horde.zbyszek() != Crowd.NOBODY and battle.people.fallen >= Crypt.RANK_NEEDS and Crypt.promote():

@@ -3,14 +3,14 @@ extends MultiMeshInstance3D
 ## Draws a whole Crowd at once: one mesh, one draw call, one shader (crowd.gdshader).
 
 enum Bone { BODY, HEAD, ARM_L, ARM_R, LEG_L, LEG_R }
-## From BONE on: the colours of FIXED. HOOD and BOW are for the Huntsman, PLATE and GOLD for the Paladin, POT is for Zbyszek, RIBS for skeletons, HELMET to STEEL for guards, STRAW for some peasants.
+## From BONE on: the colours of FIXED. HOOD and BOW are for the Huntsman, MASK, APRON and AXE for the Executioner, PLATE and GOLD for the Paladin, POT is for Zbyszek, RIBS for skeletons, HELMET to STEEL for guards, STRAW for some peasants.
 ## CAP (and BOW) for hunters. The undead have WOOD and STEEL (a spear), FORK and PRONGS or SICKLE, PAN and BOW only when they remember them.
-enum Tint { SKIN = 0, SKIN_DARK = 1, SHIRT = 2, SHIRT_DARK = 3, TROUSERS = 4, BONE = 9, DARK, EYE, SHOE, HAIR, POT, HELMET, TABARD, WOOD, STEEL, STRAW, HOOD, BOW, RIBS, PLATE, GOLD, CAP, FORK, PRONGS, SICKLE, PAN }
+enum Tint { SKIN = 0, SKIN_DARK = 1, SHIRT = 2, SHIRT_DARK = 3, TROUSERS = 4, BONE = 9, DARK, EYE, SHOE, HAIR, POT, HELMET, TABARD, WOOD, STEEL, STRAW, HOOD, BOW, RIBS, PLATE, GOLD, CAP, FORK, PRONGS, SICKLE, PAN, MASK, APRON, AXE }
 
 const SHADER := preload("res://assets/shaders/crowd.gdshader")
 const FIXED: Array[Color] = [MenuFigures.BONE, Color("#21171b"), Color("#f1eed6"), Color("#3a2a20"), Color("#3b2c22"), Color("#6b747d"),
 	Color("#8d959e"), Color("#9c3434"), Color("#7a5a3a"), Color("#c3c9cf"), Color("#d8b45c"), Color("#3f6b3a"), Color("#8a6236"), Color("#d9d2b8"), Color("#b9c2cc"), Color("#e0b045"),
-	Color("#57803f"), Color("#7a5a3a"), Color("#c3c9cf"), Color("#d5dbe0"), Color("#4b5058")]
+	Color("#57803f"), Color("#7a5a3a"), Color("#c3c9cf"), Color("#d5dbe0"), Color("#4b5058"), Color("#7d1f24"), Color("#3b2622"), Color("#cfd6dc")]
 const LIVING_SKINS: Array[Color] = [Color("#e8b995"), Color("#d9a27c"), Color("#f0c8a6"), Color("#b98460")]
 
 static var _meshes: Dictionary[bool, ArrayMesh] = {}
@@ -152,6 +152,22 @@ static func body(of_the_living := false) -> ArrayMesh:
 			[Bone.ARM_R, Tint.GOLD, Vector3(0.32, 0.68, 0.45), Vector3(0.07, 0.07, 1.2)],
 			[Bone.ARM_R, Tint.PLATE, Vector3(0.32, 0.68, 1.05), Vector3(0.34, 0.6, 0.34)],
 			[Bone.ARM_R, Tint.STEEL, Vector3(0.3, 0.74, 1.32), Vector3(0.1, 0.05, 0.28)],
+			[Bone.HEAD, Tint.MASK, Vector3(0, 1.6, 0.0), Vector3(0.48, 0.2, 0.5)],
+			[Bone.HEAD, Tint.MASK, Vector3(0, 1.36, 0.0), Vector3(0.48, 0.16, 0.5)],
+			[Bone.HEAD, Tint.MASK, Vector3(0, 1.48, -0.08), Vector3(0.48, 0.3, 0.34)],
+			[Bone.HEAD, Tint.MASK, Vector3(0, 1.77, -0.03), Vector3(0.34, 0.16, 0.36)],
+			[Bone.HEAD, Tint.MASK, Vector3(0, 1.9, -0.08), Vector3(0.18, 0.14, 0.2)],
+			[Bone.BODY, Tint.SKIN, Vector3(0, 1.08, 0), Vector3(0.64, 0.4, 0.4)],
+			[Bone.BODY, Tint.APRON, Vector3(0, 0.82, 0.04), Vector3(0.6, 0.62, 0.44)],
+			[Bone.BODY, Tint.APRON, Vector3(0, 0.45, 0.1), Vector3(0.5, 0.3, 0.26)],
+			[Bone.BODY, Tint.MASK, Vector3(0.1, 0.7, 0.27), Vector3(0.16, 0.12, 0.02)],
+			[Bone.BODY, Tint.AXE, Vector3(0, 0.76, 0.27), Vector3(0.12, 0.1, 0.03)],
+			[Bone.ARM_L, Tint.SKIN, Vector3(-0.37, 1.0, 0), Vector3(0.22, 0.42, 0.26)],
+			[Bone.ARM_R, Tint.SKIN, Vector3(0.37, 1.0, 0), Vector3(0.22, 0.42, 0.26)],
+			[Bone.ARM_R, Tint.APRON, Vector3(0.34, 0.68, 0.5), Vector3(0.08, 0.08, 1.5)],
+			[Bone.ARM_R, Tint.AXE, Vector3(0.34, 0.68, 1.02), Vector3(0.09, 0.5, 0.3)],
+			[Bone.ARM_R, Tint.AXE, Vector3(0.34, 0.92, 1.02), Vector3(0.07, 0.2, 0.54)],
+			[Bone.ARM_R, Tint.AXE, Vector3(0.34, 0.44, 1.02), Vector3(0.07, 0.2, 0.54)],
 		])
 	else:
 		parts.append_array([
@@ -205,6 +221,8 @@ static func body(of_the_living := false) -> ArrayMesh:
 				joint = Vector2(1.15, 0.0)
 			Bone.LEG_L, Bone.LEG_R:
 				joint = Vector2(0.72, 0.0)
+		if part[1] == Tint.SKIN and (is_equal_approx((part[3] as Vector3).x, 0.64) or is_equal_approx((part[3] as Vector3).x, 0.22)):
+			joint.y = 1.0  # bare arms and chest: only for the Executioner
 		for i: int in b.vertices.size() - from:
 			uv.append(Vector2(part[0], part[1]))
 			joints.append(joint)

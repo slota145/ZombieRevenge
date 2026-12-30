@@ -17,6 +17,10 @@ func _run() -> void:
 	Crypt.prepare()
 	Crypt.levels[Crypt.Id.OLD_BONES] = 1
 	Crypt.start = Field.Place.WOOD
+	if OS.has_environment("CITY"):
+		await _city(out)
+		quit()
+		return
 	if OS.has_environment("ARMS"):
 		await _arms(out)
 		quit()
@@ -231,3 +235,65 @@ func _arms(out: String) -> void:
 	_skip(2.5)
 	await _look(0.5, 14.0)
 	_save(out, "arms_fight")
+
+
+## The city: CITY=1.
+func _city(out: String) -> void:
+	Crypt.start = Field.Place.CITY
+	Crypt.levels[Crypt.Id.ZBYSZEK] = 1
+	Crypt.levels[Crypt.Id.MEMORY] = 2
+	change_scene_to_file("res://scenes/battle.tscn")
+	await _frames(4)
+	scene = current_scene
+	b = scene.battle
+	b._choices = Upgrades.STEPS.size()
+	for i: int in 4:
+		await create_timer(0.6).timeout
+		scene._upgrades.chosen.emit(b.offer[0])
+	b.lord.safe = 1e6
+	b.more_room = 60
+	await _frames(3)
+	scene.set_process(false)
+	for i: int in 40:
+		b.horde.raise(b.lord.position + Vector3(i % 6 - 3, 0, -i / 6), PI, i / 40.0, 1 if i % 4 == 0 else 0)
+	_skip(1.5)
+	scene._process(0.001)
+	await _look(0.0, 17.0)
+	_save(out, "city_start")
+	b.way = Vector2(0, -1)
+	_skip(4.0)
+	b.way = Vector2.ZERO
+	_skip(0.5)
+	scene._process(0.001)
+	await _look(0.2, 17.0)
+	_save(out, "city_street")
+	_go(b.people.bells[0].at + Vector2(2, 6))
+	for i: int in b.horde.count:
+		b.horde.x[i] = b.lord.position.x
+		b.horde.z[i] = b.lord.position.z + 1.0
+	_skip(2.5)
+	scene._process(0.001)
+	await _look(-0.3, 20.0)
+	_save(out, "city_market")
+	_go(b.field.lair + Vector2(0.5, -1.0))
+	b.people.yaw[b.boss.me] = 0.2
+	b.people.old_yaw[b.boss.me] = 0.2
+	scene._process(0.001)
+	await _look(0.5, 8.0)
+	_save(out, "city_kat")
+	_go(b.field.lair + Vector2(0, 9))
+	for i: int in b.horde.count:
+		b.horde.x[i] = b.lord.position.x
+		b.horde.z[i] = b.lord.position.z + 2.0
+	b.people.health[b.boss.me] = 5000.0
+	for i: int in 900:
+		b.advance(1.0 / 60.0)
+		if b.boss.wide > 0.0 and (b.boss as Executioner)._left < 0.5:
+			break
+	scene._process(0.001)
+	await _look(0.2, 13.0)
+	_save(out, "city_axe")
+	_skip(0.75)
+	scene._process(0.001)
+	await _look(0.2, 13.0)
+	_save(out, "city_whirl")

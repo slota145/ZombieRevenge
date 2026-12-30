@@ -10,6 +10,7 @@ func run() -> void:
 	check(not SavedRun.exists() and SavedRun.restore() == null, "no run at first")
 	_goes_on(Field.Place.WOOD)
 	_goes_on(Field.Place.FARMS)
+	_goes_on(Field.Place.CITY)
 	_after_an_update()
 	_spoiled()
 	await _scenes()

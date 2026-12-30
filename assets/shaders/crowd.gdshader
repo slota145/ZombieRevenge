@@ -1,7 +1,7 @@
 shader_type spatial;
 // One body of a crowd: an undead or one of the living. CrowdView writes a body only when it thinks (every Crowd.PERIOD);
 // in between this shader moves it from its old place to the new one and swings its limbs.
-// Mesh: UV.x = bone (0 body, 1 head, 2-3 arms, 4-5 legs), UV.y = colour (CrowdView.Tint), UV2 = height and depth of the joint.
+// Mesh: UV.x = bone (0 body, 1 head, 2-3 arms, 4-5 legs), UV.y = colour (CrowdView.Tint), UV2 = height of the joint, and 1 for the parts only the Executioner has.
 // COLOR = (kind + look 0..1, gait + 2 when just hit, act + its progress or pose, yaw / TAU + 2 without the head, or + 2 * People.Mood);
 // INSTANCE_CUSTOM = (old place - new place, old yaw - new yaw).
 render_mode cull_back, diffuse_lambert, specular_disabled;
@@ -26,7 +26,7 @@ uniform vec4 raise_at = vec4(0.0);
 uniform vec3 skins[4] : source_color;
 uniform vec3 shirts[5] : source_color;
 uniform vec3 trousers[3] : source_color;
-uniform vec3 fixed_colors[21] : source_color; // from CrowdView.Tint.BONE on
+uniform vec3 fixed_colors[24] : source_color; // from CrowdView.Tint.BONE on
 
 varying flat vec3 paint;
 varying flat vec3 shine;
@@ -64,6 +64,7 @@ void vertex() {
 	bool armed = !living && (((kind == 1 || kind == 2) && memory >= 1) || (kind == 0 && memory >= 2) || (bowman && memory >= 3));
 	bool forked = some(look, 12.0) < 0.5; // a pitchfork or a sickle
 	bool thrusts = armed && (kind == 1 || (kind == 0 && forked));
+	bool axeman = living && kind == 5; // the Executioner
 	bool hit = COLOR.g > 1.5;
 	float gait = hit ? COLOR.g - 2.0 : COLOR.g;
 	int act = int(COLOR.b);
@@ -88,7 +89,7 @@ void vertex() {
 		p.z *= bone < 4 ? 1.0 : 0.55;
 	}
 	vec3 n = NORMAL;
-	vec3 joint = vec3(0.0, UV2.x, UV2.y);
+	vec3 joint = vec3(0.0, UV2.x, 0.0);
 	mat3 turn = mat3(1.0);
 	vec3 shift = vec3(0.0);
 	if (bone == 1) {
@@ -123,6 +124,9 @@ void vertex() {
 			} else if (holy) { // the shield in front; the hammer goes up and comes down
 				turn = side > 0.0 ? around_x(-0.5 - (act == AIM ? 0.3 * done : 0.0))
 					: around_x(act == AIM ? -2.7 * smoothstep(0.0, 0.5, done) : act == STRIKE ? mix(-2.7, -0.75, smoothstep(0.3, 0.55, done)) : -0.35 - swing * 0.2);
+			} else if (axeman) { // the axe goes far back, then flies around with the whole body
+				turn = side > 0.0 ? around_x(act == AIM ? -0.9 * done : swing * 0.3)
+					: act == AIM ? around_y(-1.3 * smoothstep(0.0, 0.6, done)) * around_x(-0.45) : act == STRIKE ? around_x(-0.35) : around_x(-1.9 + swing * 0.1);
 			} else if (kind == 1) { // a guard holds his spear in front of him
 				turn = bone == 3 ? around_x(-0.15 * blow) : around_x(-0.7);
 				shift.z = bone == 3 ? (done < 0.35 && act == STRIKE ? -0.35 * done / 0.35 : blow * 0.75) : 0.0;
@@ -147,9 +151,9 @@ void vertex() {
 	// what this one does not have: a pot (only Zbyszek), a helmet and the like (only guards), hair, a hat, a lost hand
 	bool guard = kind == 1;
 	bool pot = kind == 2 && !living;
-	bool hat = living && !guard && !bowman && !hunts && !holy && some(look, 4.0) > 0.55;
+	bool hat = living && !guard && !bowman && !hunts && !holy && !axeman && some(look, 4.0) > 0.55;
 	if ((tint == 14 && !pot) || (tint >= 15 && tint <= 18 && !guard && !(tint == 16 && bone == 1)) || (tint == 19 && !hat)
-			|| (tint == 13 && (pot || guard || hat || bowman || hunts || holy || some(look, 4.0) < 0.15)) || (!living && !armed && bone == 3 && some(look, 5.0) < 0.12)) {
+			|| (tint == 13 && (pot || guard || hat || bowman || hunts || holy || axeman || some(look, 4.0) < 0.15)) || (!living && !armed && bone == 3 && some(look, 5.0) < 0.12)) {
 		p = joint;
 	}
 	if (tint == 22 ? !bony : bony && (tint == 2 || tint == 9 || tint == 13)) {
@@ -162,6 +166,9 @@ void vertex() {
 			|| ((tint == 26 || tint == 27) && !(armed && kind == 0 && forked)) || (!living && (tint == 17 || tint == 18) && !armed)) {
 		p = joint;
 	}
+	if ((tint >= 30 || UV2.y > 0.5) && !axeman) {
+		p = joint;
+	}
 	if ((tint == 20 && !hunts && !(living && bowman && bone == 0)) || (tint == 21 && !hunts && !(bowman && (living || armed))) || (beheaded && bone == 1)) {
 		p = joint;
 	}
@@ -172,9 +179,9 @@ void vertex() {
 	n = body * n;
 	p.y += abs(cos(beat)) * 0.05 * gait + 0.25 * lying + 0.16 * down;
 	p.z += 0.8 * down; // it falls where it stood
-	p *= holy ? 1.5 : hunts ? 1.3 : mix(0.92, 1.1, some(look, 6.0));
+	p *= holy || axeman ? 1.5 : hunts ? 1.3 : mix(0.92, 1.1, some(look, 6.0));
 	p.x += (mood == 3 ? 0.025 : mood == 1 ? 0.012 : 0.0) * sin(now * 42.0 + look * 20.0);
-	mat3 yaw = around_y(fract(COLOR.a) * TAU + INSTANCE_CUSTOM.w * back);
+	mat3 yaw = around_y((axeman && act == STRIKE ? smoothstep(0.0, 0.85, done) * TAU : 0.0) + fract(COLOR.a) * TAU + INSTANCE_CUSTOM.w * back);
 	VERTEX = yaw * p + INSTANCE_CUSTOM.xyz * back;
 	NORMAL = yaw * n;
 
@@ -189,7 +196,7 @@ void vertex() {
 	} else if (tint < 6) {
 		paint = trousers[int(some(look, 9.0) * 2.99)];
 	} else {
-		paint = fixed_colors[clamp(tint - 9, 0, 20)];
+		paint = fixed_colors[clamp(tint - 9, 0, 23)];
 	}
 	shine = vec3(0.0);
 	if (bony && tint == 10 && bone == 1 && VERTEX.y > 1.42) {
@@ -203,7 +210,7 @@ void vertex() {
 		shine = vec3(0.75);
 	} else if (act == RISE) {
 		shine = SOUL * 0.7 * (1.0 - done);
-	} else if (act == DEAD && living && !hunts && !holy) {
+	} else if (act == DEAD && living && !hunts && !holy && !axeman) {
 		float far = distance(MODEL_MATRIX[3].xz, raise_at.xz);
 		if (far < raise_at.w) {
 			shine = SOUL * (0.28 + 0.2 * sin(now * 5.0));

@@ -22,6 +22,8 @@ var far := -24.0
 var wall := 3.0
 ## Ways around houses and trees, in squares of 1 m; null where nothing stands in the way.
 var paths: AStarGrid2D
+## Houses stand so close that nobody should look, fight or line up through them.
+var narrow := false
 var pile := PackedInt32Array()
 
 
