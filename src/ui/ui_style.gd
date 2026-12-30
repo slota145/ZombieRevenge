@@ -92,3 +92,19 @@ static func side_margin(viewport: Viewport) -> float:
 			var hole := maxf(safe.position.x, screen.x - safe.end.x)
 			out += clampf(hole, 0.0, screen.x * 0.08) * viewport.get_visible_rect().size.x / screen.x
 	return out
+
+
+## For what cannot be undone: the first press only asks, the second one within three seconds does it.
+static func ask_twice(b: Button, question: String, action: Callable) -> void:
+	var asked: Array[int] = [-10000]
+	var text := b.text
+	b.pressed.connect(func() -> void:
+		if Time.get_ticks_msec() - asked[0] < 3000:
+			action.call()
+			return
+		asked[0] = Time.get_ticks_msec()
+		text = b.text
+		b.text = question
+		b.get_tree().create_timer(3.0).timeout.connect(func() -> void:
+			if is_instance_valid(b) and b.text == question:
+				b.text = text))

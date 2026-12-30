@@ -8,6 +8,8 @@ var scene: Node
 func run() -> void:
 	Crypt.file = "user://test_battle_crypt.cfg"
 	DirAccess.remove_absolute(Crypt.file)
+	SavedRun.file = "user://test_battle_run.sav"
+	SavedRun.forget()
 	change_scene_to_file("res://scenes/battle.tscn")
 	await _frames(3)
 	scene = current_scene
@@ -84,7 +86,7 @@ func run() -> void:
 	await _frames(20)
 	check(Crypt.beaten == 1 and scene._upgrades != null, "the Huntsman fallen: the shortcut is there, and one more upgrade")
 	scene._upgrades.chosen.emit(scene.battle.offer[0])
-	scene.battle.people.souls = 5
+	var souls: int = scene.battle.people.souls
 	scene.battle.lord.position = Vector3(scene.battle.field.gate.x, 0, scene.battle.field.gate.y + 1.0)
 	for i: int in 300:
 		await process_frame
@@ -93,12 +95,12 @@ func run() -> void:
 	await _frames(3)
 	scene = current_scene
 	check(scene.battle.field.place == Field.Place.FARMS and scene.battle.horde.alive_count == 1 and _sum(scene.battle.levels) == 2, "through the gate to the farms with everything")
-	check(Crypt.souls == 5 and scene.battle.people.souls == 5, "souls are brought once")
-	scene.battle.people.souls = 7
+	check(Crypt.souls == souls and scene.battle.people.souls == souls, "souls are brought once")
+	scene.battle.people.souls += 7
 	scene.pause()
-	check(Crypt.souls == 7, "a break already brings the souls to the crypt")
+	check(Crypt.souls == souls + 7, "a break already brings the souls to the crypt")
 	scene.pause()
-	scene.battle.people.souls = 12
+	scene.battle.people.souls += 5
 	scene.battle.second_chance = false
 	scene.battle.lord.safe = 0.0
 	scene.battle.lord.hurt(1000.0)
@@ -109,7 +111,7 @@ func run() -> void:
 			break
 	check(scene.end != null and not scene.strike.visible, "the lord falls: the end panel")
 	scene.go_back()
-	check(Crypt.souls == 12, "the end brings the rest, once")
+	check(Crypt.souls == souls + 12, "the end brings the rest, once")
 	await _frames(3)
 	check(current_scene.scene_file_path == "res://scenes/main_menu.tscn", "back to the menu")
 

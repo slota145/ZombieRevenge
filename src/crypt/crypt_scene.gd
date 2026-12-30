@@ -61,7 +61,11 @@ func _ready() -> void:
 	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiStyle.shine(start)
 	row.add_child(start)
-	start.pressed.connect(open_run)
+	if SavedRun.exists():  # what is bought now works from the next run on
+		start.text = "Nowy run"
+		UiStyle.ask_twice(start, "Porzucić stary run?", open_run)
+	else:
+		start.pressed.connect(open_run)
 	back.pressed.connect(go_back)
 	_show()
 	start.grab_focus.call_deferred()
@@ -128,6 +132,7 @@ func _change_start() -> void:
 
 
 func open_run() -> void:
+	SavedRun.wanted = false
 	start.text = "Kopię grób..."
 	await get_tree().process_frame
 	await get_tree().process_frame

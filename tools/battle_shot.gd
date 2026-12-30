@@ -13,6 +13,7 @@ func _run() -> void:
 	var out := OS.get_cmdline_user_args()[0]
 	seed(int(OS.get_environment("MAP")) if OS.has_environment("MAP") else 3)
 	Crypt.file = "user://shot_crypt.cfg"
+	SavedRun.file = "user://shot_run.sav"
 	Crypt.prepare()
 	Crypt.levels[Crypt.Id.OLD_BONES] = 1
 	Crypt.start = Field.Place.WOOD

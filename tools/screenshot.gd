@@ -9,6 +9,8 @@ func _initialize() -> void:
 func _run() -> void:
 	var out := OS.get_cmdline_user_args()[0]
 	Crypt.file = "user://shot_crypt.cfg"
+	SavedRun.file = "user://shot_menu_run.sav"
+	SavedRun.forget()
 	Crypt.prepare()
 	for rich: bool in [false, true]:
 		Crypt.souls = 64 if rich else 9
@@ -22,6 +24,13 @@ func _run() -> void:
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await _frames(40)
 	_save(out, "menu")
+	var run := Battle.new(1, {}, Field.Place.FARMS)
+	run.seconds = 312.0
+	SavedRun.save(run)
+	change_scene_to_file("res://scenes/main_menu.tscn")
+	await _frames(20)
+	_save(out, "menu_saved")
+	SavedRun.forget()
 	updater.enabled = true
 	updater.remote = {"build": 42}
 	for state: String in ["available", "ready"]:

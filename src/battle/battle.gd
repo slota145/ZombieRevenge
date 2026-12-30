@@ -28,6 +28,8 @@ const SHORTCUT_ROOM := 8
 const REST := 40.0
 const GUARDS: Array[float] = [1.0, 1.3]
 
+## The map is made from it.
+var number := 1
 var field: Field
 var lord := LordState.new()
 var horde: Horde
@@ -80,9 +82,10 @@ var _crypt: Dictionary[Crypt.Id, int] = {}
 
 
 ## crypt = the levels of what was bought in the crypt; rank = the one of Zbyszek; before = the place he comes from.
-func _init(number := 1, crypt: Dictionary[Crypt.Id, int] = {}, place := Field.Place.WOOD, rank := 0, before: Battle = null) -> void:
+func _init(map := 1, crypt: Dictionary[Crypt.Id, int] = {}, place := Field.Place.WOOD, rank := 0, before: Battle = null) -> void:
+	number = map
 	field = Field.new(number, place)
-	_crypt = crypt
+	_crypt = crypt.duplicate()
 	_rng.seed = number
 	lord.position = field.start
 	chests = field.chests.duplicate()
@@ -122,8 +125,8 @@ func _init(number := 1, crypt: Dictionary[Crypt.Id, int] = {}, place := Field.Pl
 
 
 ## The same run in the next place.
-func next(number: int) -> Battle:
-	return Battle.new(number, _crypt, (field.place + 1) as Field.Place, 0, self)
+func next(map: int) -> Battle:
+	return Battle.new(map, _crypt, (field.place + 1) as Field.Place, 0, self)
 
 
 func _take_over(before: Battle) -> void:

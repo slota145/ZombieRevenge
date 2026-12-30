@@ -9,6 +9,8 @@ const CLICK := preload("res://assets/sounds/click.ogg")
 
 ## The panel over the menu (settings), or null.
 var panel: MenuPanel
+## Only when a run was left in the middle.
+var resume := UiStyle.button("Kontynuuj", 28, Vector2(0, 68))
 var play := UiStyle.button("Graj", 30, Vector2(0, 68))
 var crypt := UiStyle.button("Krypta", 26)
 var settings := UiStyle.button("Ustawienia", 26)
@@ -33,11 +35,24 @@ func _ready() -> void:
 	add_child(MenuStage.new())
 	_build()
 	_sounds()
-	play.pressed.connect(open_play)
 	settings.pressed.connect(open_settings)
 	Crypt.prepare()
+	var saved := SavedRun.summary()
+	resume.visible = not saved.is_empty()
+	resume.pressed.connect(open_resume)
 	if Crypt.start != Field.Place.WOOD:
 		play.text = "Graj  ·  " + Field.NAMES[Crypt.start]
+	if resume.visible:
+		var seconds := int(saved["seconds"])
+		resume.text = "Kontynuuj  ·  %s, %d:%02d" % [Field.NAMES[saved["place"]], seconds / 60, seconds % 60]
+		play.text = play.text.replace("Graj", "Nowy run")
+		play.custom_minimum_size.y = crypt.custom_minimum_size.y
+		play.add_theme_font_size_override("font_size", 26)
+		UiStyle.shine(play, false)
+		UiStyle.shine(resume)
+		UiStyle.ask_twice(play, "Porzucić stary run?", open_play)
+	else:
+		play.pressed.connect(open_play)
 	if Crypt.souls > 0:
 		crypt.text = "Krypta  ·  " + Crypt.count_souls(Crypt.souls)
 	crypt.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/crypt.tscn"))
@@ -50,7 +65,7 @@ func _ready() -> void:
 		Updater.check()
 	resized.connect(_place)
 	_place()
-	play.grab_focus.call_deferred()
+	(resume if resume.visible else play).grab_focus.call_deferred()
 
 
 func _build() -> void:
@@ -82,7 +97,7 @@ func _build() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 18
 	_column.add_child(gap)
-	for b: Button in [play, crypt, settings, quit]:
+	for b: Button in [resume, play, crypt, settings, quit]:
 		b.custom_minimum_size.x = 340
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		_column.add_child(b)
@@ -168,9 +183,18 @@ func open_settings() -> void:
 	_cover(SettingsPanel.new())
 
 
-## For now the game is a small run (stage P3).
+func open_resume() -> void:
+	SavedRun.wanted = true
+	_go_to_battle(resume)
+
+
 func open_play() -> void:
-	play.text = "Kopię grób..."  # the world takes a moment
+	SavedRun.wanted = false
+	_go_to_battle(play)
+
+
+func _go_to_battle(button: Button) -> void:
+	button.text = "Kopię grób..."  # the world takes a moment
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_tree().change_scene_to_file("res://scenes/battle.tscn")

@@ -23,6 +23,10 @@ do krypty, ulepszasz ją i próbujesz znowu.
 4. Pokonujesz bossa strefy i idziesz dalej.
 5. Zdobywasz stolicę albo giniesz. Tak czy inaczej wracasz do krypty z duszami.
 
+**Zapis w trakcie runu** (jest): gra zapisuje run sama co 10 sekund, po wyborze ulepszenia, w bramie, w pauzie i przy wyjściu.
+W menu pojawia się „Kontynuuj". Śmierć i wygrana od razu kasują zapis, więc nie da się cofnąć porażki. **[P]** Zakupy z krypty
+działają od następnego runu. Gdy aktualizacja zmieni mapę, strefa zaczyna się od nowa z tą samą armią i ulepszeniami.
+
 **[P]** Cel: pierwsze runy 10–20 minut, pełny run około godziny, z zapisem w trakcie (ważne na telefonie).
 
 ## 3. Władca
@@ -163,7 +167,7 @@ Dusze zostawia każdy pokonany: chłop 1, strażnik 2, Łowczy 25, Paladyn 40. Z
 Działają jak w NewHaven, są w grze od pierwszej wersji do pobrania.
 
 **Menu główne:** tytuł, przyciski, wyciszanie muzyki i dźwięków, w rogu numer wersji i aktualizacja. **[P]** Przyciski
-prototypu: Graj, Ustawienia, Wyjdź. „Kontynuuj" dojdzie z zapisem gry. „Krypta" już jest.
+prototypu: Graj, Ustawienia, Wyjdź. „Kontynuuj" (gdy jest zapisany run) i „Krypta" już są.
 
 **Aktualizacja:**
 1. Menu samo sprawdza, czy jest nowa wersja.
@@ -194,9 +198,11 @@ podbicia `BASE_LEVEL`; pilnuje tego CI.
 | **P2. Walka** ✅ | władca, ciosy, jeden czar, ludzie, wskrzeszanie świeżych trupów, rozkazy | pierwsze 20 zombiaków bawi |
 | **P3. Mały run** ✅ | las z kawałkiem farmy, alarm, około 6 ulepszeń, Łowczy, druga szansa | da się wygrać i przegrać |
 | **P4. Mała krypta** ✅ | dusze, Stare Kości, atak i obrona | po przegranej chce się kliknąć „jeszcze raz" |
-| **P5. Dalej niż las** (zrobiony, autor sprawdza) | farmy z dzwonami, Paladyn, brama między strefami, Zbyszek, skrót | druga strefa gra się inaczej niż las |
+| **P5. Dalej niż las** ✅ | farmy z dzwonami, Paladyn, brama między strefami, Zbyszek, skrót | druga strefa gra się inaczej niż las |
 
 P0 jest pierwszy, bo dzięki niemu każdy następny etap trafia na telefon jednym przyciskiem.
+Po P5 doszedł zapis w trakcie runu (zrobiony, autor sprawdza).
+
 Po P4 decydujemy, czy gra bawi i co zmienić, zanim zaczniemy robić więcej treści.
 
 ### Później

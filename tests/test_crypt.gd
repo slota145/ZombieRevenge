@@ -17,6 +17,8 @@ func run() -> void:
 
 func _empty() -> void:
 	Crypt.file = FILE
+	SavedRun.file = "user://test_crypt_run.sav"
+	SavedRun.forget()
 	DirAccess.remove_absolute(FILE)
 	Crypt.forget()
 	Crypt.prepare()

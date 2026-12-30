@@ -20,6 +20,8 @@ const MUSIC := preload("res://assets/sounds/menu_music.ogg")
 
 ## The next place, made by the scene of the one before it.
 static var coming: Battle
+## The run is saved this often, in seconds, and whenever the player leaves the game.
+const SAVE_EVERY := 10.0
 
 var battle: Battle
 var stick := TouchStick.new()
@@ -60,6 +62,8 @@ var _mouse_strike := false
 var _said := 0.0
 var _news := 0.0
 var _banked := 0
+var _save_in := SAVE_EVERY
+var _finished := false
 var _health_before := LordState.HEALTH
 var _end_in := 1.6
 var _time := 0.0
@@ -71,14 +75,34 @@ func _ready() -> void:
 	SoundSettings.prepare()
 	DisplayServer.screen_set_keep_on(true)
 	Crypt.prepare()
-	battle = coming if coming else Battle.new(randi() % 1000000, Crypt.levels, Crypt.start, Crypt.rank)
+	var saved := {}
+	battle = coming
+	if battle == null and SavedRun.wanted:
+		battle = SavedRun.restore(saved)
+	SavedRun.wanted = false
+	if battle == null:
+		SavedRun.forget()
+		battle = Battle.new(randi() % 1000000, Crypt.levels, Crypt.start, Crypt.rank)
 	coming = null
 	_arrived = battle.seconds
 	_banked = battle.people.souls
 	_health_before = battle.lord.health
+	camera.turned = saved.get("turned", 0.0)
 	_place = FieldView.new()
 	add_child(_place)
 	_place.show_field(battle.field, battle.old_bones)
+	# what has already happened here
+	for c: Vector2 in battle.field.chests:
+		if not c in battle.chests:
+			_place.open_chest(c)
+	for g: Vector2 in battle.field.graves:
+		if not g in battle.graves:
+			_place.open_grave(g)
+	for b: Bell in battle.people.bells:
+		if b.health <= 0.0:
+			_place.break_bell(b.at)
+	if battle.gate_open:
+		_place.show_gate(battle.field.gate)
 	add_child(_undead)
 	add_child(_living)
 	_undead.show_crowd(battle.horde, 300)
@@ -106,6 +130,7 @@ func _ready() -> void:
 	add_child(music)
 	music.play()
 	_build_ui()
+	order.text = "DO MNIE!" if battle.horde.charging else "ATAK!"
 	camera.follow(battle.lord.position + Vector3(0, 1.0, -2.0), 1000.0)
 	_say()
 
@@ -220,10 +245,10 @@ func pause() -> void:
 		return
 	if _upgrades:
 		return
-	_bank()
+	keep()
 	_controls(false)
 	_pause = MenuPanel.new("Przerwa")
-	_pause.add_text("Zombiaki stoją i udają, że to ich pomysł. Zebrane dusze są już w krypcie.", 21, UiStyle.FADED)
+	_pause.add_text("Zombiaki stoją i udają, że to ich pomysł. Run i dusze są zapisane.", 21, UiStyle.FADED)
 	if not battle.levels.is_empty():
 		var grid := GridContainer.new()
 		grid.columns = 2
@@ -233,7 +258,10 @@ func pause() -> void:
 			grid.add_child(UiStyle.label(Upgrades.title(id), 21, Upgrades.color(id)))
 			grid.add_child(UpgradePanel.pips(battle.levels[id], Upgrades.color(id), battle.levels[id]))
 		_pause.column.add_child(grid)
-	var leave := UiStyle.button("Zakończ run")
+	var give_up := UiStyle.button("Porzuć run")
+	UiStyle.ask_twice(give_up, "Na pewno porzucić?", _give_up)
+	_pause.column.add_child(give_up)
+	var leave := UiStyle.button("Zapisz i wyjdź")
 	leave.pressed.connect(go_back)
 	_pause.column.add_child(leave)
 	_pause.back.text = "Graj dalej"
@@ -272,6 +300,7 @@ func _choose(id: Upgrades.Id) -> void:
 	_controls(true)
 	_tell("%s, poziom %d" % [Upgrades.title(id), battle.levels[id]])
 	_effects.ring(battle.lord.position, 4.0)
+	keep()
 
 
 func give_order() -> void:
@@ -303,10 +332,16 @@ func _process(delta: float) -> void:
 	if _said <= 0.0:
 		_said = 0.1
 		_say()
+	_save_in -= delta
 	if battle.over():
+		if not _finished:  # at once: nobody runs away from his death by closing the game
+			_finished = true
+			keep()
 		_end_in -= delta
 		if _end_in <= 0.0:
 			_show_end()
+	elif _save_in <= 0.0:
+		keep()
 
 
 ## Through the gate, with the whole army, to the next place.
@@ -314,6 +349,7 @@ func _cross() -> void:
 	_crossing = true
 	_bank()
 	coming = battle.next(randi() % 1000000)
+	SavedRun.save(coming)
 	_controls(false)
 	var dark := ColorRect.new()
 	dark.color = Color(0.02, 0.05, 0.04, 0.0)
@@ -568,7 +604,24 @@ func _show_end() -> void:
 	_ui.add_child(end)
 
 
-## The souls of this run go to the crypt; also in the middle of it, because a phone may close the game at any time.
+## Saves the run and brings its souls to the crypt, always both together, so that no soul is counted twice.
+func keep() -> void:
+	if _crossing:
+		return  # the next place is saved already
+	_save_in = SAVE_EVERY
+	_bank()
+	if battle.over() or end:
+		SavedRun.forget()
+	else:
+		SavedRun.save(battle, camera.turned)
+
+
+func _give_up() -> void:
+	_bank()
+	SavedRun.forget()
+	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+
+
 func _bank() -> void:
 	Crypt.add(battle.people.souls - _banked)
 	_banked = battle.people.souls
@@ -579,15 +632,19 @@ func go_to_crypt() -> void:
 
 
 func go_back() -> void:
-	_bank()
+	keep()
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+	if not is_node_ready():
+		return
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		pause()
-	elif what == NOTIFICATION_APPLICATION_PAUSED and is_node_ready() and not end and not _pause:
-		pause()
+	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		keep()
+		if what == NOTIFICATION_APPLICATION_PAUSED and not end and not _pause:
+			pause()
 
 
 func _input(event: InputEvent) -> void:
