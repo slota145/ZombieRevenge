@@ -1,5 +1,5 @@
 extends SceneTree
-## Screenshots of the first battle at chosen moments: tools/screenshot.sh <folder> <size> battle
+## Screenshots of a run at chosen moments: tools/screenshot.sh <folder> <size> battle
 
 var scene: Node
 var b: Battle
@@ -11,56 +11,65 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var out := OS.get_cmdline_user_args()[0]
+	seed(3)
 	change_scene_to_file("res://scenes/battle.tscn")
 	await _frames(4)
 	scene = current_scene
 	b = scene.battle
-	_save(out, "battle_start")
-	# next to the first peasant, who runs
-	_go(Vector2(b.people.x[0], b.people.z[0] + 2.0))
-	_skip(0.5)
-	b.strike = true
-	b.lord.start(LordState.Doing.STRIKE)
-	b.lord.progress = 0.4
-	await _look(0.0, 13.0)
-	_save(out, "battle_strike")
-	b.people.hurt(0, 100.0, 0.0, 40.0, 2.0)
-	b.people.hurt(1, 100.0, 0.0, 40.0, 2.0)
-	b.people.x[1] = b.people.x[0] + 1.5
-	b.people.z[1] = b.people.z[0] + 1.0
-	_skip(1.0)
-	_go(Vector2(b.people.x[0], b.people.z[0] + 1.8))
-	await _look(0.6, 13.0)
-	_save(out, "battle_bodies")
-	b.ask_raise()
-	_skip(0.8)
-	await _look(0.6, 11.0)
-	_save(out, "battle_rising")
-	# behind a tree
-	var tree: Vector2 = b.field.trees[3]
-	_go(tree + Vector2(0, -2.2))
-	await _look(0.0, 17.0)
-	_save(out, "battle_tree")
-	# an army in the village
-	for i: int in range(2, 14):
-		b.horde.raise(Vector3(-4 + i % 5, 0, -4 + i / 5), PI, i / 14.0, 1 if i % 4 == 0 else 0)
-	_go(Vector2(0, -5))
-	_skip(1.5)
+	_save(out, "run_start")
+	b.lord.safe = 1e6
+	b.people.hurt(0, 100.0, 0.0, 80.0, 2.0)
+	for i: int in 14:
+		b.horde.raise(Vector3(b.lord.position.x - 3 + i % 6, 0, 62 - i / 6), PI, i / 14.0, 1 if i % 4 == 0 else 0)
+	# a chest
+	_go(b.chests[0] + Vector2(1.0, 3.0))
+	_skip(5.0)
+	await _look(0.4, 15.0)
+	_save(out, "run_chest")
+	_go(b.chests[0])
+	b.advance(1.0 / 60.0)
+	await create_timer(0.8).timeout
+	_save(out, "run_upgrades")
+	scene._upgrades.chosen.emit(b.offer[0])
+	# the farm
+	_go(Vector2(0, 2))
+	_skip(5.0)
 	b.order(Battle.Order.CHARGE)
-	_skip(3.5)
-	await _look(-0.5, 19.0)
-	_save(out, "battle_village")
-	_skip(1.2)
-	b.lord.wave_cool = 0.0
-	b.ask_wave()
-	await _look(0.3, 14.0)
-	await _frames(3)
-	_save(out, "battle_wave")
-	for i: int in b.people.count:
-		b.people.hurt(i, 1000.0, 0.0, 0.0, 0.0)
+	_skip(3.0)
+	await _look(-0.4, 24.0)
+	_save(out, "run_farm")
+	# the Huntsman
+	b._choices = Upgrades.STEPS.size()
+	b.order(Battle.Order.FOLLOW)
+	_go(Vector2(b.field.lair.x + 1.0, b.field.lair.y + 7.0))
+	_skip(2.0)
+	for i: int in 900:
+		b.advance(1.0 / 60.0)
+		if b.huntsman._aiming > 0.0 and b.huntsman._aiming < 0.4:
+			break
+	await _look(0.2, 19.0)
+	_save(out, "run_huntsman")
+	for i: int in 200:
+		b.advance(1.0 / 60.0)
+		if not b.huntsman.arrows.is_empty() and b.huntsman.arrows[0].left < 22.0:
+			break
+	await _look(0.0, 13.0)
+	_save(out, "run_arrow")
+	b.horde.loses_heads = true
+	for i: int in b.horde.count:
+		if i % 2:
+			b.horde.hurt(i, 200.0, 0.0, 0.0, 0.0)
+	_skip(0.6)
+	await _look(0.0, 11.0)
+	_save(out, "run_headless")
+	scene.pause()
+	await _frames(2)
+	_save(out, "run_pause")
+	scene.pause()
+	b.people.hurt(b.huntsman.me, 1e6, 0.0, 0.0, 0.0)
 	scene._end_in = 0.0
 	await _frames(4)
-	_save(out, "battle_end")
+	_save(out, "run_end")
 	quit()
 
 
@@ -72,11 +81,12 @@ func _go(to: Vector2) -> void:
 func _skip(seconds: float) -> void:
 	for i: int in int(seconds * 60.0):
 		b.advance(1.0 / 60.0)
-		scene._undead.update(b.thought_horde)
-		scene._living.update(b.thought_people)
 
 
 func _look(turned: float, distance: float) -> void:
+	for i: int in b.horde.count:
+		scene._undead._write(i)
+	scene._living.update(PackedInt32Array(range(Crowd.SLICES)))
 	scene.camera.turned = turned
 	scene.camera.distance = distance
 	scene.camera.follow(b.lord.position + Vector3(0, 1.0, 0), 1000.0)

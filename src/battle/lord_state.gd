@@ -7,18 +7,20 @@ const SPEED := 4.8
 const STRIKE_TIME := 0.42
 ## The staff hits when this part of the blow has passed.
 const STRIKE_AT := 0.45
-const STRIKE_REACH := 2.4
-const STRIKE_DAMAGE := 16.0
 const WAVE_TIME := 0.5
-const WAVE_EVERY := 7.0
 const WAVE_REACH := 8.5
-const WAVE_DAMAGE := 14.0
 const RAISE_TIME := 0.7
-const RAISE_REACH := 5.0
-## Every raised body gives back some health.
-const RAISE_HEALS := 4.0
 
 enum Doing { NOTHING, STRIKE, WAVE, RAISE }
+
+# upgrades change these
+var strike_reach := 2.4
+var strike_damage := 16.0
+var wave_every := 7.0
+var wave_damage := 14.0
+var raise_reach := 5.0
+## Every raised body gives back some health.
+var raise_heals := 3.0
 
 var position := Vector3.ZERO
 var yaw := PI
@@ -32,6 +34,9 @@ var flash := 0.0
 ## The blow goes from the left, then from the right.
 var side := 1.0
 var moving := 0.0
+## Seconds in a trap, and seconds when nothing hurts him.
+var rooted := 0.0
+var safe := 0.0
 
 
 func ahead() -> Vector2:
@@ -39,6 +44,8 @@ func ahead() -> Vector2:
 
 
 func hurt(damage: float) -> void:
+	if safe > 0.0 or health <= 0.0:
+		return
 	health = maxf(health - damage, 0.0)
 	flash = 1.0
 

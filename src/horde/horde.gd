@@ -23,10 +23,16 @@ const LEASH := 7.5
 ## not farther from the middle of the pack than PACK and the size of the crowd.
 const PACK_NOTICE := 5.0
 const PACK := 3.5
+## The pack hunts only this far from the leader; when nobody is there, it stays with him.
+const HUNT := 24.0
 ## Speed of a straggler; the lord makes 4.8.
 const HURRY := 5.4
 ## A fallen one lies this long before the earth takes him.
 const FALLEN := 3.0
+## How long a body goes on without its head.
+const HEADLESS_TIME := 7.0
+const BOOM_REACH := 2.8
+const BOOM_DAMAGE := 26.0
 
 var piled := 0
 var over := 0
@@ -39,6 +45,13 @@ var charging := false
 var prey := NOBODY
 ## The living, when there are any.
 var foes: Crowd
+# upgrades of this run
+var haste := 1.0
+var tough := 1.0
+var explosive := false
+var loses_heads := false
+## Explosions since the battle asked last.
+var booms := 0
 
 ## The middle of those who follow: the leader pulls it behind him as if on a rope, so it does not run around him when he turns.
 var _camp := Vector2.ZERO
@@ -75,7 +88,7 @@ func add(at: Vector3, turned: float, its_look: float, its_kind: int, its_health:
 	var r := 0.62 * sqrt(i + 0.5)
 	_place_x[i] = r * cos(i * 2.39996)
 	_place_z[i] = r * sin(i * 2.39996)
-	_speed[i] = _rng.randf_range(2.5, 3.7)
+	_speed[i] = _rng.randf_range(2.5, 3.7) * haste
 	state[i] = State.FOLLOW
 	return i
 
@@ -89,9 +102,51 @@ func raise(at: Vector3, turned: float, its_look: float, its_kind: int) -> int:
 		i = _free[_free.size() - 1]
 		_free.resize(_free.size() - 1)
 		_settle(i, at, turned, its_look, its_kind, HEALTH[its_kind])
+	health[i] *= tough
 	state[i] = State.RISING
 	act[i] = Act.RISE
 	return i
+
+
+func hurry_up(times: float) -> void:
+	haste *= times
+	for i: int in count:
+		_speed[i] *= times
+
+
+func toughen(times: float) -> void:
+	tough *= times
+	for i: int in count:
+		health[i] *= times
+
+
+## So many fall apart for their lord, the ones without a head first; nothing explodes.
+func give(many: int) -> void:
+	for headless_ones: int in [1, 0]:
+		for i: int in count:
+			if many > 0 and alive[i] and headless[i] == headless_ones:
+				many -= 1
+				_fall_apart(i)
+
+
+func _fall_apart(i: int) -> void:
+	alive[i] = 0
+	alive_count -= 1
+	_leave_square(i)
+	act[i] = Act.DEAD
+	progress[i] = 0.0
+	state[i] = State.DEAD
+	_rest[i] = FALLEN
+	events.append([&"bones", Vector3(x[i], y[i] + 0.6, z[i])])
+
+
+func hurt(i: int, damage: float, from_x: float, from_z: float, push: float, stun := 1) -> void:
+	if loses_heads and alive[i] and not headless[i] and health[i] <= damage and state[i] != State.RISING:
+		headless[i] = 1
+		_rest[i] = HEADLESS_TIME
+		health[i] = HEALTH[kind[i]] * tough + damage
+		events.append([&"pop", Vector3(x[i], y[i] + 1.6, z[i])])
+	super(i, damage, from_x, from_z, push, stun)
 
 
 ## Everybody to the wall, at the place across from at_x.
@@ -148,9 +203,16 @@ func _lead_pack() -> void:
 			many += 1
 	_pack = sum / many if many > 0 else Vector2(leader.x, leader.z)
 	# another prey when this one is gone or somebody else is much closer
-	var closest := foes.nearest(_pack.x, _pack.y, 500.0)
-	if closest >= 0 and (prey == NOBODY or not foes.alive[prey]
-			or _pack.distance_to(Vector2(foes.x[closest], foes.z[closest])) < _pack.distance_to(Vector2(foes.x[prey], foes.z[prey])) * 0.6):
+	var closest := NOBODY
+	var least := INF
+	for i: int in foes.count:
+		if foes.alive[i] and Vector2(foes.x[i] - leader.x, foes.z[i] - leader.z).length_squared() < HUNT * HUNT:
+			var d := _pack.distance_squared_to(Vector2(foes.x[i], foes.z[i]))
+			if d < least:
+				least = d
+				closest = i
+	var gone := prey == NOBODY or not foes.alive[prey] or Vector2(foes.x[prey] - leader.x, foes.z[prey] - leader.z).length() > HUNT
+	if gone or least < _pack.distance_squared_to(Vector2(foes.x[prey], foes.z[prey])) * 0.36:
 		prey = closest
 
 
@@ -187,6 +249,11 @@ func _think(i: int) -> void:
 			if act[i] != Act.RISE:
 				state[i] = State.CHARGE if charging else State.FOLLOW
 			return
+	if headless[i]:
+		_rest[i] -= PERIOD
+		if _rest[i] <= 0.0:
+			hurt(i, 1e6, x[i], z[i], 0.0)
+			return
 	if _stunned(i):
 		return
 	match now:
@@ -212,8 +279,8 @@ func _attack(i: int, in_pack: bool) -> bool:
 	if who >= 0 and not foes.alive[who]:
 		who = NOBODY
 	if who == NOBODY or (_turn + i) % 4 == 0:
-		who = foes.nearest(x[i], z[i], PACK_NOTICE if in_pack else NOTICE)
-	if who >= 0:
+		who = foes.nearest(x[i], z[i], (60.0 if headless[i] else PACK_NOTICE if in_pack else NOTICE))
+	if who >= 0 and not headless[i]:
 		var middle := _pack if in_pack else Vector2(leader.x, leader.z)
 		var leash := PACK + _behind() if in_pack else LEASH
 		if middle.distance_to(Vector2(foes.x[who], foes.z[who])) > leash:
@@ -226,7 +293,7 @@ func _attack(i: int, in_pack: bool) -> bool:
 	var tx := foes.x[who]
 	var tz := foes.z[who]
 	if Vector2(tx - x[i], tz - z[i]).length() < REACH:
-		_fight(i, tx, tz, STRIKE_EVERY)
+		_fight(i, tx, tz, STRIKE_EVERY / haste)
 		gait[i] *= 0.5
 	else:
 		# on a long way, who has run ahead waits a little for the others
@@ -246,6 +313,12 @@ func _die(i: int) -> void:
 	state[i] = State.DEAD
 	_rest[i] = FALLEN
 	events.append([&"bones", Vector3(x[i], y[i] + 0.6, z[i])])
+	if explosive and foes:
+		booms += 1
+		events.append([&"boom", Vector3(x[i], y[i] + 0.6, z[i])])
+		for j: int in foes.count:
+			if foes.alive[j] and Vector2(foes.x[j] - x[i], foes.z[j] - z[i]).length() < BOOM_REACH:
+				foes.hurt(j, BOOM_DAMAGE, x[i], z[i], 6.0, 3)
 
 
 func _storm_on(i: int) -> void:

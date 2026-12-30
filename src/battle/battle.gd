@@ -1,16 +1,45 @@
 class_name Battle
 extends RefCounted
-## The first battle, without a picture, so that tests can play it: the lord comes alone, and the village is defended by
-## a few guards. BattleScene gives it the wishes of the player and draws it.
+## A small run, without a picture, so that tests can play it: the lord comes alone into the wood, gathers an army, chooses
+## upgrades, wakes the whole country (the alarm) and has to beat the Huntsman. BattleScene gives it the wishes of the
+## player and draws it.
 
 enum Order { FOLLOW, CHARGE }
 
 const LIMIT := 10
+## The alarm goes from 0 to 100; so much every second only because time goes on.
+const ALARM_TIME := 0.14
+const ALARM_WAVE := 0.3
+const ALARM_BOOM := 0.3
+## At every step a patrol comes, bigger and bigger; at the full alarm one after another.
+const ALARM_STEP := 20.0
+const PATROLS: Array[int] = [2, 3, 4, 5, 6]
+const PATROL_EVERY := 30.0
+## No more people than this in one run.
+const MOST_PEOPLE := 150
+## The second chance: how long he lies, what he pays and what he gets.
+const RISES_IN := 1.8
+const RISES_WITH := 60.0
 
-var field := Field.new()
+var field: Field
 var lord := LordState.new()
 var horde: Horde
 var people: People
+var huntsman: Huntsman
+var alarm := 0.0
+var alarm_grows := 1.0
+var alarm_level := 0
+var more_room := 0
+## What the player can choose now; the battle waits while it is not empty.
+var offer: Array[Upgrades.Id] = []
+var taken: Array[Upgrades.Id] = []
+## Chests that nobody has opened yet.
+var chests: Array[Vector2] = []
+var second_chance := true
+## How many fell apart so that he could stand up again.
+var paid := 0
+## Seconds until he stands up again; 0 = he does not lie, or will not stand up.
+var rising := 0.0
 var raised := 0
 var most := 0
 var seconds := 0.0
@@ -22,45 +51,52 @@ var thought_people := PackedInt32Array()
 # wishes of the player
 var way := Vector2.ZERO
 var strike := false
+var _rng := RandomNumberGenerator.new()
+var _next_patrol := PATROL_EVERY
+var _choices := 0
+var _owed := 0
 var _wants := LordState.Doing.NOTHING
 var _done := false
 
 
-func _init() -> void:
-	lord.position = Field.START
+func _init(number := 1) -> void:
+	field = Field.new(number)
+	_rng.seed = number
+	lord.position = field.start
+	chests = field.chests.duplicate()
 	horde = Horde.new(field, 0, lord.position)
 	people = People.new(field)
 	horde.foes = people
 	people.horde = horde
 	people.lord = lord
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 17
-	for g: Array in Field.GROUPS:
+	for g: Array in field.groups:
 		for n: int in int(g[0]) + int(g[1]):
 			for attempt: int in 40:
-				var at := Vector2(g[2], g[3]) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, g[4])
+				var at := Vector2(g[2], g[3]) + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.0, g[4])
 				if field.surface(at.x, at.y) == 0.0:
 					people.settle(at, People.Kind.GUARD if n >= int(g[0]) else People.Kind.PEASANT)
 					break
+	huntsman = Huntsman.new(people, field.lair, number)
 
 
 ## The two crowds know each other; without this they would stay in the memory for ever.
 func close() -> void:
 	horde.foes = null
 	people.horde = null
+	people.huntsman = null
 
 
 ## How many undead he can hold; it grows with every one of the living that falls.
 func limit() -> int:
-	return LIMIT + people.fallen / 2
+	return LIMIT + more_room + people.fallen / 2
 
 
 func won() -> bool:
-	return people.alive_count == 0
+	return not huntsman.alive()
 
 
 func lost() -> bool:
-	return lord.health <= 0.0
+	return lord.health <= 0.0 and rising <= 0.0 and not (second_chance and horde.alive_count > 0)
 
 
 func over() -> bool:
@@ -83,34 +119,146 @@ func order(what: Order) -> void:
 
 
 func bodies_in_reach() -> int:
-	return people.bodies_near(lord.position.x, lord.position.z, LordState.RAISE_REACH).size()
+	return people.bodies_near(lord.position.x, lord.position.z, lord.raise_reach).size()
 
 
 func advance(delta: float) -> void:
+	if not offer.is_empty():
+		thought_horde.clear()
+		thought_people.clear()
+		return
 	if not over():
 		seconds += delta
-		_lord(delta)
+		if lord.health > 0.0:
+			_lord(delta)
+		if lord.health <= 0.0:
+			_second_chance(delta)
+		_raise_alarm(delta)
+		_look_for_chests()
+		_look_for_choice()
 	horde.leader = lord.position
 	horde.leader_ahead = lord.ahead()
 	thought_horde = horde.advance(delta)
 	thought_people = people.advance(delta)
+	huntsman.advance(delta, lord, horde)
+	people.noise += horde.booms * ALARM_BOOM
+	horde.booms = 0
 	most = maxi(most, horde.alive_count)
 
 
+func _raise_alarm(delta: float) -> void:
+	alarm = minf(alarm + (ALARM_TIME * delta + people.noise) * alarm_grows, 100.0)
+	people.noise = 0.0
+	if alarm_level < PATROLS.size() and alarm >= (alarm_level + 1) * ALARM_STEP:
+		_patrol(PATROLS[alarm_level])
+		alarm_level += 1
+	elif alarm_level == PATROLS.size():
+		_next_patrol -= delta
+		if _next_patrol <= 0.0:
+			_next_patrol = PATROL_EVERY
+			_patrol(PATROLS[-1])
+
+
+func _patrol(many: int) -> void:
+	if people.count > MOST_PEOPLE:
+		return
+	var at := people.arrive(Vector2(lord.position.x, lord.position.z), 26.0, 34.0, many)
+	events.append([&"patrol", Vector3(at.x, 1.5, at.y) if at != Vector2.INF else lord.position])
+
+
+func _look_for_chests() -> void:
+	for c: Vector2 in chests:
+		if c.distance_to(Vector2(lord.position.x, lord.position.z)) < 1.6:
+			chests.erase(c)
+			_owed += 1
+			events.append([&"chest", Vector3(c.x, 0.6, c.y)])
+			return
+
+
+## Three upgrades to choose from, after enough of the living have fallen or from a chest.
+func _look_for_choice() -> void:
+	if _choices < Upgrades.STEPS.size() and people.fallen >= Upgrades.STEPS[_choices]:
+		_choices += 1
+		_owed += 1
+	if _owed == 0 or lord.health <= 0.0:
+		return
+	_owed -= 1
+	var left: Array[Upgrades.Id] = []
+	for id: Upgrades.Id in Upgrades.TEXTS:
+		if not id in taken:
+			left.append(id)
+	while offer.size() < 3 and not left.is_empty():
+		offer.append(left.pop_at(_rng.randi() % left.size()))
+
+
+func choose(id: Upgrades.Id) -> void:
+	if not id in offer:
+		return
+	offer.clear()
+	taken.append(id)
+	match id:
+		Upgrades.Id.BOOM:
+			horde.explosive = true
+		Upgrades.Id.HEADLESS:
+			horde.loses_heads = true
+		Upgrades.Id.STAFF:
+			lord.strike_reach *= 1.35
+			lord.strike_damage *= 1.5
+		Upgrades.Id.ECHO:
+			lord.wave_every = 4.0
+			lord.wave_damage *= 1.5
+		Upgrades.Id.GESTURE:
+			lord.raise_reach = 8.5
+			lord.raise_heals *= 2.0
+		Upgrades.Id.COFFEE:
+			horde.hurry_up(1.25)
+		Upgrades.Id.BONES:
+			horde.toughen(1.5)
+		Upgrades.Id.LEASH:
+			more_room += 8
+		Upgrades.Id.SLIPPERS:
+			alarm_grows = 0.55
+
+
+## Once in a run half of the army falls apart and he stands up again. Without an army he does not.
+func _second_chance(delta: float) -> void:
+	if rising <= 0.0:
+		if second_chance and horde.alive_count > 0:
+			second_chance = false
+			rising = RISES_IN
+			lord.doing = LordState.Doing.NOTHING
+			paid = ceili(horde.alive_count * 0.5)
+			horde.give(paid)
+			events.append([&"second", lord.position])
+		return
+	rising -= delta
+	if rising <= 0.0:
+		rising = 0.0
+		lord.health = RISES_WITH
+		lord.safe = 2.0
+		lord.rooted = 0.0
+		for i: int in people.count:
+			if people.alive[i] and Vector2(people.x[i] - lord.position.x, people.z[i] - lord.position.z).length() < 6.0:
+				_strike_one(i, 10.0, 15.0, 9)
+		events.append([&"risen", lord.position])
+
+
 func _lord(delta: float) -> void:
+	lord.safe = maxf(lord.safe - delta, 0.0)
+	lord.rooted = maxf(lord.rooted - delta, 0.0)
 	lord.flash = maxf(lord.flash - delta * 5.0, 0.0)
 	lord.wave_cool = maxf(lord.wave_cool - delta, 0.0)
 	if lord.doing == LordState.Doing.NOTHING:
 		if _wants == LordState.Doing.WAVE and lord.wave_cool <= 0.0:
 			lord.start(LordState.Doing.WAVE)
-			lord.wave_cool = LordState.WAVE_EVERY
+			lord.wave_cool = lord.wave_every
 			_face_nearest(LordState.WAVE_REACH)
 		elif _wants == LordState.Doing.RAISE:
 			lord.start(LordState.Doing.RAISE)
 		elif strike:
 			lord.start(LordState.Doing.STRIKE)
 			lord.side = -lord.side
-			_face_nearest(3.6)
+			_face_nearest(lord.strike_reach + 1.2)
 			events.append([&"swing", lord.position])
 		_done = false
 		_wants = LordState.Doing.NOTHING
@@ -120,9 +268,10 @@ func _lord(delta: float) -> void:
 			_done = true
 			match lord.doing:
 				LordState.Doing.STRIKE:
-					_hit(LordState.STRIKE_REACH, 0.2, LordState.STRIKE_DAMAGE, 3.0, 2)
+					_hit(lord.strike_reach, 0.2, lord.strike_damage, 3.0, 2)
 				LordState.Doing.WAVE:
-					_hit(LordState.WAVE_REACH, 0.55, LordState.WAVE_DAMAGE, 15.0, 9)
+					_hit(LordState.WAVE_REACH, 0.55, lord.wave_damage, 15.0, 9)
+					people.noise += ALARM_WAVE
 					events.append([&"wave", lord.position])
 				LordState.Doing.RAISE:
 					_raise()
@@ -134,7 +283,8 @@ func _lord(delta: float) -> void:
 func _walk(delta: float) -> void:
 	var go := way.limit_length(1.0)
 	lord.moving = go.length()
-	if go == Vector2.ZERO:
+	if go == Vector2.ZERO or lord.rooted > 0.0:
+		lord.moving = 0.0
 		return
 	var busy := lord.doing != LordState.Doing.NOTHING
 	var pace := LordState.SPEED * delta * (0.45 if busy else 1.0)
@@ -162,21 +312,33 @@ func _hit(reach: float, wide: float, damage: float, push: float, stun: int) -> v
 		if people.alive[i]:
 			var to := Vector2(people.x[i] - lord.position.x, people.z[i] - lord.position.z)
 			if to.length() < reach and (to.length() < 0.7 or to.normalized().dot(ahead) > wide):
-				# only the wave stops a guard who is about to strike
-				var tough := people.kind[i] == People.Kind.GUARD and stun < 5
-				people.hurt(i, damage, lord.position.x, lord.position.z, push * (0.4 if tough else 1.0), 0 if tough else stun)
+				_strike_one(i, damage, push, stun)
+
+
+func _strike_one(i: int, damage: float, push: float, stun: int) -> void:
+	if people.kind[i] == People.Kind.HUNTSMAN:
+		push *= 0.35
+		if stun >= 5:
+			huntsman.disturb()
+			stun = 3
+		else:
+			stun = 0
+	elif people.kind[i] == People.Kind.GUARD and stun < 5:  # only the wave stops a guard who is about to strike
+		push *= 0.4
+		stun = 0
+	people.hurt(i, damage, lord.position.x, lord.position.z, push, stun)
 
 
 func _raise() -> void:
 	var up := 0
-	var bodies := people.bodies_near(lord.position.x, lord.position.z, LordState.RAISE_REACH)
+	var bodies := people.bodies_near(lord.position.x, lord.position.z, lord.raise_reach)
 	for i: int in bodies:
 		if horde.alive_count >= limit():
 			events.append([&"full", lord.position])
 			break
 		horde.raise(Vector3(people.x[i], people.y[i], people.z[i]), people.yaw[i], people.look[i], people.kind[i])
 		people.take_away(i)
-		lord.health = minf(lord.health + LordState.RAISE_HEALS, LordState.HEALTH)
+		lord.health = minf(lord.health + lord.raise_heals, LordState.HEALTH)
 		up += 1
 	raised += up
 	events.append([&"raise" if up > 0 else &"nothing", lord.position])

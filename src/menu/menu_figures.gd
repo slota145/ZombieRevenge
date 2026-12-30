@@ -262,6 +262,13 @@ class Lord:
 			_cape[i].rotation.z = (i - 2) * 0.05
 		_act()
 
+	## 0 = stands, 1 = lies in pieces.
+	func show_fall(how_much: float) -> void:
+		if fallen > 0.0 and how_much <= 0.0:
+			head.position = Vector3(0, 1.8, 0.04)
+			soul.scale = Vector3.ONE
+		fallen = how_much
+
 	func _act() -> void:
 		_material.emission_enabled = flash > 0.0
 		_material.emission_energy_multiplier = flash * 0.8

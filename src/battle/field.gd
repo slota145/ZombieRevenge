@@ -1,75 +1,183 @@
 class_name Field
 extends Arena
-## The place of the first battle: a glade with a village. Houses and trees stand in the way; there is no wall yet.
+## The world of a run: a wood with a farm in it, three pieces wide and five long, put together at random from Pieces.
+## The lord comes from the south; the Huntsman waits in the north. Houses and trees stand in the way; no walls yet.
+
+enum Zone { WOOD, FARM }
 
 const BLOCK := 0.5
-## [x, z, half of the width, half of the depth]
-const HOUSES: Array[Array] = [[-13.0, -14.0, 3.0, 2.5], [-2.0, -31.0, 3.5, 2.5], [10.0, -13.0, 3.0, 2.5], [-16.0, -27.0, 2.5, 3.0], [14.0, -26.0, 2.5, 3.0], [-30.0, -16.0, 3.0, 2.5]]
-## Hay, a well and carts: [x, z, half of the side, height]
-const THINGS: Array[Array] = [[0.0, -19.0, 1.0, 1.2], [-24.0, -6.0, 1.0, 1.4], [-32.0, -3.0, 1.0, 1.4], [6.0, -24.0, 0.8, 1.2], [19.0, 6.0, 1.0, 1.4], [-7.0, -21.0, 0.8, 1.0]]
-const START := Vector3(0, 0, 37)
-## Who lives here: [peasants, guards, x, z, how far apart]
-const GROUPS: Array[Array] = [[1, 0, -4.0, 26.0, 0.5], [1, 0, 7.0, 22.0, 0.5], [3, 0, -18.0, 14.0, 2.5], [2, 1, 17.0, 9.0, 2.5], [4, 0, -27.0, -4.0, 3.5],
-	[0, 1, -20.0, -9.0, 1.0], [0, 3, 28.0, -10.0, 2.0], [7, 2, 0.0, -16.0, 4.5], [5, 2, 0.0, -25.0, 5.0], [3, 2, -10.0, -36.0, 4.0], [3, 0, 24.0, -33.0, 3.0]]
+const PIECE := 30.0
+const COLUMNS := 3
+const ROWS := 5
 
+## In places of the world, as in Pieces.
+var houses: Array[Array] = []
+var things: Array[Array] = []
+var groups: Array[Array] = []
+var grain: Array[Rect2] = []
+var chests: Array[Vector2] = []
 var trees: Array[Vector2] = []
+var start := Vector3(0, 0, 69)
+var lair := Vector2(0, -60)
+## The zone of every piece, row by row from the south.
+var zones := PackedInt32Array()
 var _blocks := PackedFloat32Array()
-var _side := 0
+var _wide_blocks := 0
+var _deep_blocks := 0
 
 
-func _init() -> void:
+func _init(number := 1) -> void:
 	super(0.0)
-	half_wide = 42.0
-	near = 42.0
-	far = -42.0
-	_side = int(half_wide * 2.0 / BLOCK)
-	_blocks.resize(_side * _side)
-	for h: Array in HOUSES:
-		_block(h[0], h[1], h[2], h[3], 4.0)
-	for t: Array in THINGS:
-		_block(t[0], t[1], t[2], t[2], t[3])
+	half_wide = PIECE * COLUMNS * 0.5
+	near = PIECE * ROWS * 0.5
+	far = -near
+	_wide_blocks = int(half_wide * 2.0 / BLOCK)
+	_deep_blocks = int((near - far) / BLOCK)
+	_blocks.resize(_wide_blocks * _deep_blocks)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 31
-	while trees.size() < 70:
-		var at := Vector2(rng.randf_range(-40, 40), rng.randf_range(-40, 40))
+	rng.seed = number
+	_put_together(rng)
+	for h: Array in houses:
+		_block(h[0], h[1], h[2], h[3], 4.0)
+	for t: Array in things:
+		_block(t[1], t[2], t[3], t[3], t[4])
+	_plant(rng)
+	_find_paths()
+
+
+## The middle of a piece; row 0 is in the south.
+func middle_of(column_at: int, row: int) -> Vector2:
+	return Vector2((column_at - (COLUMNS - 1) * 0.5) * PIECE, near - (row + 0.5) * PIECE)
+
+
+func zone_at(at: Vector2) -> Zone:
+	var c := clampi(int((at.x + half_wide) / PIECE), 0, COLUMNS - 1)
+	var r := clampi(int((near - at.y) / PIECE), 0, ROWS - 1)
+	return zones[r * COLUMNS + c] as Zone
+
+
+## The road winds from the south to the lair.
+static func road(z: float) -> float:
+	return sin(z * 0.13) * 2.0
+
+
+func _put_together(rng: RandomNumberGenerator) -> void:
+	var easy := _shuffled(Pieces.EASY, rng)
+	var wood := _shuffled(Pieces.WOOD, rng) + _shuffled(Pieces.WOOD, rng)
+	var farm := _shuffled(Pieces.FARM, rng)
+	# which side of the fourth row still belongs to the farm
+	var farm_side := rng.randi() % COLUMNS
+	var chest_places: Array[Vector2] = []
+	for row: int in ROWS:
+		for c: int in COLUMNS:
+			var zone := Zone.FARM if row == 2 or (row == 3 and c == farm_side) else Zone.WOOD
+			zones.append(zone)
+			var piece: Dictionary
+			if row == 0:
+				piece = Pieces.START if c == 1 else easy.pop_back()
+			elif row == ROWS - 1 and c == 1:
+				piece = Pieces.LAIR
+			elif row == 1 and c == 1:
+				piece = easy.pop_back()
+			else:
+				piece = farm.pop_back() if zone == Zone.FARM else wood.pop_back()
+			var place := _put(piece, middle_of(c, row), -1.0 if rng.randf() < 0.5 else 1.0)
+			if place != Vector2.INF and c != 1:
+				chest_places.append(place)
+	for n: int in mini(3, chest_places.size()):
+		chests.append(chest_places.pop_at(rng.randi() % chest_places.size()))
+
+
+func _shuffled(what: Array[Dictionary], rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var out: Array[Dictionary] = what.duplicate()
+	for i: int in range(out.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var other := out[i]
+		out[i] = out[j]
+		out[j] = other
+	return out
+
+
+## Returns the place for a chest, or INF.
+func _put(piece: Dictionary, at: Vector2, side: float) -> Vector2:
+	for h: Array in piece.get("houses", []):
+		houses.append([at.x + float(h[0]) * side, at.y + float(h[1]), h[2], h[3]])
+	for t: Array in piece["things"]:
+		things.append([t[0], at.x + float(t[1]) * side, at.y + float(t[2]), t[3], t[4]])
+	for g: Array in piece["people"]:
+		groups.append([g[0], g[1], at.x + float(g[2]) * side, at.y + float(g[3]), g[4]])
+	if piece.has("grain"):
+		var r: Rect2 = piece["grain"]
+		if side < 0.0:
+			r.position.x = -r.end.x
+		grain.append(Rect2(r.position + at, r.size))
+	var chest: Vector2 = piece.get("chest", Vector2.INF)
+	return Vector2(chest.x * side, chest.y) + at if chest != Vector2.INF else Vector2.INF
+
+
+func _plant(rng: RandomNumberGenerator) -> void:
+	for attempt: int in 1500:
+		var at := Vector2(rng.randf_range(-half_wide + 1.0, half_wide - 1.0), rng.randf_range(far + 1.0, near - 1.0))
+		if zone_at(at) == Zone.FARM and rng.randf() < 0.85:
+			continue
 		if _open_for_tree(at):
 			trees.append(at)
 			_block(at.x, at.y, 0.3, 0.3, 4.0)
+
+
+## Never on the road, in the lair, in a field, or on somebody's feet; and there is always a way between two trees.
+func _open_for_tree(at: Vector2) -> bool:
+	if absf(at.x - road(at.y)) < 3.0 or at.distance_to(lair) < 13.5 or at.distance_to(Vector2(start.x, start.z)) < 7.0:
+		return false
+	for g: Array in groups:
+		if at.distance_to(Vector2(g[2], g[3])) < float(g[4]) + 1.5:
+			return false
+	for t: Array in things:
+		if at.distance_to(Vector2(t[1], t[2])) < float(t[3]) + 2.2:
+			return false
+	for h: Array in houses:
+		if absf(at.x - float(h[0])) < float(h[2]) + 2.5 and absf(at.y - float(h[1])) < float(h[3]) + 2.5:
+			return false
+	for c: Vector2 in chests:
+		if at.distance_to(c) < 3.0:
+			return false
+	for r: Rect2 in grain:
+		if r.grow(1.0).has_point(at):
+			return false
+	for other: Vector2 in trees:
+		if at.distance_squared_to(other) < 23.0:
+			return false
+	return true
+
+
+func _find_paths() -> void:
 	paths = AStarGrid2D.new()
 	paths.region = Rect2i(int(-half_wide), int(far), int(half_wide * 2.0), int(near - far))
 	paths.offset = Vector2(0.5, 0.5)
 	paths.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	paths.update()
-	for j: int in range(paths.region.position.y, paths.region.end.y):
-		for i: int in range(paths.region.position.x, paths.region.end.x):
-			for corner: Vector2 in [Vector2(0.1, 0.1), Vector2(0.9, 0.1), Vector2(0.1, 0.9), Vector2(0.9, 0.9)]:
-				if surface(i + corner.x, j + corner.y) > CLIMB:
-					paths.set_point_solid(Vector2i(i, j))
+	for j: int in _deep_blocks:
+		for i: int in _wide_blocks:
+			if _blocks[j * _wide_blocks + i] > CLIMB:
+				paths.set_point_solid(Vector2i(floori(-half_wide + i * BLOCK), floori(far + j * BLOCK)))
 
 
-## Trees at the edges and in the wood in the south, never in the village, on a path or on somebody's feet.
-func _open_for_tree(at: Vector2) -> bool:
-	if absf(at.x) < 34.0 and at.y < 2.0 and at.y > -39.0 or absf(at.x) < 3.0 or at.distance_to(Vector2(START.x, START.z)) < 7.0:
-		return false
-	for g: Array in GROUPS:
-		if at.distance_to(Vector2(g[2], g[3])) < float(g[4]) + 2.0:
-			return false
-	for t: Array in THINGS:
-		if at.distance_to(Vector2(t[0], t[1])) < 3.0:
-			return false
-	for other: Vector2 in trees:
-		if at.distance_to(other) < 3.0:
-			return false
-	return true
+## A free place about this far from there, or INF.
+func open_place(from: Vector2, least: float, most: float, rng: RandomNumberGenerator) -> Vector2:
+	for attempt: int in 40:
+		var at := from + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(least, most)
+		if absf(at.x) < half_wide - 1.5 and at.y > far + 1.5 and at.y < near - 1.5 and not paths.is_point_solid(Vector2i(at.floor())):
+			return at
+	return Vector2.INF
 
 
 func _block(at_x: float, at_z: float, half_x: float, half_z: float, high: float) -> void:
-	for j: int in range(int((at_z - half_z - far) / BLOCK), ceili((at_z + half_z - far) / BLOCK)):
-		for i: int in range(int((at_x - half_x + half_wide) / BLOCK), ceili((at_x + half_x + half_wide) / BLOCK)):
-			_blocks[j * _side + i] = high
+	for j: int in range(maxi(int((at_z - half_z - far) / BLOCK), 0), mini(ceili((at_z + half_z - far) / BLOCK), _deep_blocks)):
+		for i: int in range(maxi(int((at_x - half_x + half_wide) / BLOCK), 0), mini(ceili((at_x + half_x + half_wide) / BLOCK), _wide_blocks)):
+			_blocks[j * _wide_blocks + i] = high
 
 
 func surface(at_x: float, at_z: float) -> float:
 	var i := int((at_x + half_wide) / BLOCK)
 	var j := int((at_z - far) / BLOCK)
-	return _blocks[j * _side + i] if i >= 0 and j >= 0 and i < _side and j < _side else 0.0
+	return _blocks[j * _wide_blocks + i] if i >= 0 and j >= 0 and i < _wide_blocks and j < _deep_blocks else 0.0

@@ -1,12 +1,13 @@
 class_name People
 extends Crowd
 ## The living. Peasants run away screaming, to the guards if they can, and get tired. Guards come to where somebody
-## screams, fight the nearest of the undead or their lord, and go home when there is nobody left to fight.
+## screams, fight the nearest of the undead or their lord, and go home when there is nobody left to fight. Patrols come
+## later, called by the alarm, and never stop looking for the lord. The Huntsman has a head of his own.
 
 enum State { CALM, FLEE, FIGHT, DEAD, GONE }
-enum Kind { PEASANT, GUARD }
+enum Kind { PEASANT, GUARD, HUNTSMAN }
 
-const HEALTH: Array[float] = [30.0, 70.0]
+const HEALTH: Array[float] = [30.0, 70.0, Huntsman.HEALTH]
 const DAMAGE := 13.0
 const REACH := 1.7
 const STRIKE_EVERY := 1.25
@@ -20,6 +21,9 @@ const POST := 22.0
 var horde: Horde
 var lord: LordState
 var fallen := 0
+var huntsman: Huntsman
+## What was loud since the battle asked last.
+var noise := 0.0
 
 var _home_x := PackedFloat32Array()
 var _home_z := PackedFloat32Array()
@@ -27,19 +31,35 @@ var _goal_x := PackedFloat32Array()
 var _goal_z := PackedFloat32Array()
 ## Seconds left of running away or of looking for the enemy.
 var _fear := PackedFloat32Array()
+var _patrols := PackedByteArray()
 var _breath := PackedFloat32Array()
 
 
-func settle(at: Vector2, who: Kind) -> void:
+func settle(at: Vector2, who: Kind, on_patrol := false) -> int:
 	var i := add(Vector3(at.x, 0, at.y), _rng.randf_range(-PI, PI), _rng.randf(), who, HEALTH[who])
 	for a: PackedFloat32Array in [_home_x, _home_z, _goal_x, _goal_z, _fear, _breath]:
 		a.resize(count)
+	_patrols.resize(count)
+	_patrols[i] = int(on_patrol)
 	_home_x[i] = at.x
 	_home_z[i] = at.y
 	_goal_x[i] = at.x
 	_goal_z[i] = at.y
 	_breath[i] = 1.0
 	_speed[i] = _rng.randf_range(3.5, 4.0) if who == Kind.PEASANT else _rng.randf_range(3.0, 3.4)
+	return i
+
+
+## A patrol comes together somewhere at this distance from a place. Returns where, or INF.
+func arrive(from: Vector2, least: float, most: float, many: int) -> Vector2:
+	var at := (arena as Field).open_place(from, least, most, _rng)
+	if at == Vector2.INF:
+		return at
+	for n: int in many:
+		var place := (arena as Field).open_place(at, 0.0, 2.0, _rng)
+		var i := settle(place if place != Vector2.INF else at, Kind.GUARD, true)
+		state[i] = State.FIGHT
+	return at
 
 
 ## The body has got up as one of the undead.
@@ -51,7 +71,7 @@ func take_away(i: int) -> void:
 func bodies_near(px: float, pz: float, within: float) -> PackedInt32Array:
 	var found: Array[Vector2] = []
 	for i: int in count:
-		if state[i] == State.DEAD:
+		if state[i] == State.DEAD and kind[i] != Kind.HUNTSMAN:
 			var d := Vector2(x[i] - px, z[i] - pz).length()
 			if d <= within:
 				found.append(Vector2(d, i))
@@ -68,7 +88,9 @@ func _think(i: int) -> void:
 		return
 	if _stunned(i) or state[i] == State.DEAD:
 		return
-	if kind[i] == Kind.PEASANT:
+	if kind[i] == Kind.HUNTSMAN:
+		huntsman.think()
+	elif kind[i] == Kind.PEASANT:
 		_peasant(i)
 	else:
 		_guard(i)
@@ -82,6 +104,7 @@ func _peasant(i: int) -> void:
 				state[i] = State.FLEE
 				act[i] = Act.PANIC
 				progress[i] = 0.0
+				noise += 0.6
 				events.append([&"scream", Vector3(x[i], 1.5, z[i])])
 				_call_guards(x[i], z[i], danger)
 			_fear[i] = 2.5
@@ -146,15 +169,19 @@ func _danger(i: int, sees: float) -> Vector2:
 func _guard(i: int) -> void:
 	if (_turn + i) % 3 == 0 or (target[i] >= 0 and not horde.alive[target[i]]):
 		var from_home := Vector2(x[i] - _home_x[i], z[i] - _home_z[i]).length()
-		if from_home < POST and _danger(i, GUARD_SEES) != Vector2.INF:
+		if (_patrols[i] or from_home < POST) and _danger(i, GUARD_SEES) != Vector2.INF:
 			if state[i] == State.CALM:
+				noise += 1.5
 				events.append([&"alarm", Vector3(x[i], 1.5, z[i])])
 				_call_guards(x[i], z[i], Vector2(x[i], z[i]))
 			state[i] = State.FIGHT
 			_fear[i] = 3.0
-		elif from_home >= POST:
+		elif from_home >= POST and not _patrols[i]:
 			target[i] = NOBODY
 			state[i] = State.CALM
+	if _patrols[i] and target[i] == NOBODY:  # always after the lord
+		_walk(i, lord.position.x, lord.position.z, 2.0, 2.7)
+		return
 	if state[i] != State.FIGHT:
 		_stroll(i)
 		return

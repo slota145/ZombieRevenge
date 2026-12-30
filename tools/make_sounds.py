@@ -124,6 +124,22 @@ def battle():
     f = np.where(x < .3, 220, 293.7)
     save("alarm", np.tanh(2 * sum(np.sin(2 * np.pi * np.cumsum(f) / RATE * k) / k for k in (1, 2, 3))) * np.minimum(x / .04, 1) * np.minimum((.9 - x) / .2, 1), .3)
 
+    x = t(.35)  # the bow
+    save("shot", np.sin(2 * np.pi * (320 * x - 330 * x ** 2)) * np.exp(-x * 22) + band(len(x), 1500, 6000) * np.exp(-((x - .1) / .06) ** 2) * .5, .55)
+    x = t(.4)  # a trap closes
+    save("trap", sum(np.sin(2 * np.pi * f * x) for f in (1870, 2630, 3410, 930)) * np.exp(-x * 24) * .3 + band(len(x), 600, 6000) * np.exp(-x * 70), .6)
+    x = t(1.1)  # he catches his breath, twice
+    save("puff", band(len(x), 350, 1500) * (np.exp(-((x - .25) / .13) ** 2) + np.exp(-((x - .8) / .15) ** 2)), .5)
+    x = t(.8)  # a whistle for help
+    f = 1500 + 700 * np.clip((x - .3) / .12, 0, 1) + 30 * np.sin(2 * np.pi * 28 * x)
+    save("whistle", np.sin(2 * np.pi * np.cumsum(f) / RATE) * np.minimum(x / .03, 1) * np.minimum((.8 - x) / .1, 1), .3)
+    x = t(.8)  # a zombie explodes
+    save("boom", np.tanh(3 * np.sin(2 * np.pi * (85 * x - 45 * x ** 2)) * np.exp(-x * 6)) + band(len(x), 60, 1800) * np.exp(-x * 9), .7)
+    x = t(.22)  # the head comes off
+    save("pop", np.sin(2 * np.pi * (300 * x + 1900 * x ** 2)) * np.exp(-x * 20), .5)
+    x = t(1.2)  # a chest, or something new learned
+    save("chest", sum(np.sin(2 * np.pi * hz(n) * np.maximum(x - i * .09, 0)) * np.exp(-np.maximum(x - i * .09, 0) * 5) * (x > i * .09) for i, n in enumerate([62, 65, 69, 74])), .45)
+
 
 os.makedirs(OUT, exist_ok=True)
 music()

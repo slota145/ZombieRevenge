@@ -3,12 +3,12 @@ extends MultiMeshInstance3D
 ## Draws a whole Crowd at once: one mesh, one draw call, one shader (crowd.gdshader).
 
 enum Bone { BODY, HEAD, ARM_L, ARM_R, LEG_L, LEG_R }
-## From BONE on: the colours of FIXED. POT is for Zbyszek, HELMET to STEEL for guards, STRAW for some peasants.
-enum Tint { SKIN = 0, SKIN_DARK = 1, SHIRT = 2, SHIRT_DARK = 3, TROUSERS = 4, BONE = 9, DARK, EYE, SHOE, HAIR, POT, HELMET, TABARD, WOOD, STEEL, STRAW }
+## From BONE on: the colours of FIXED. HOOD and BOW are for the Huntsman, POT is for Zbyszek, HELMET to STEEL for guards, STRAW for some peasants.
+enum Tint { SKIN = 0, SKIN_DARK = 1, SHIRT = 2, SHIRT_DARK = 3, TROUSERS = 4, BONE = 9, DARK, EYE, SHOE, HAIR, POT, HELMET, TABARD, WOOD, STEEL, STRAW, HOOD, BOW }
 
 const SHADER := preload("res://assets/shaders/crowd.gdshader")
 const FIXED: Array[Color] = [MenuFigures.BONE, Color("#21171b"), Color("#f1eed6"), Color("#3a2a20"), Color("#3b2c22"), Color("#6b747d"),
-	Color("#8d959e"), Color("#9c3434"), Color("#7a5a3a"), Color("#c3c9cf"), Color("#d8b45c")]
+	Color("#8d959e"), Color("#9c3434"), Color("#7a5a3a"), Color("#c3c9cf"), Color("#d8b45c"), Color("#3f6b3a"), Color("#8a6236")]
 const LIVING_SKINS: Array[Color] = [Color("#e8b995"), Color("#d9a27c"), Color("#f0c8a6"), Color("#b98460")]
 
 static var _meshes: Dictionary[bool, ArrayMesh] = {}
@@ -79,7 +79,7 @@ func _write(i: int) -> void:
 	m.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO) if gone else Basis.IDENTITY, at))
 	var act := c.act[i]
 	m.set_instance_color(i, Color(c.kind[i] + minf(c.look[i], 0.999), c.gait[i] + (2.0 if c.flash[i] else 0.0),
-		act + minf(c.pose[i] if act == Crowd.Act.NONE else c.progress[i], 0.999), fposmod(c.yaw[i], TAU) / TAU))
+		act + minf(c.pose[i] if act == Crowd.Act.NONE else c.progress[i], 0.999), minf(fposmod(c.yaw[i], TAU) / TAU, 0.999) + (2.0 if c.headless[i] else 0.0)))
 	m.set_instance_custom_data(i, Color(c.old_x[i] - at.x, c.old_y[i] - at.y, c.old_z[i] - at.z, angle_difference(c.yaw[i], c.old_yaw[i])))
 
 
@@ -114,6 +114,19 @@ static func body(of_the_living := false) -> ArrayMesh:
 			[Bone.ARM_R, Tint.SHIRT_DARK, Vector3(0.3, 1.05, 0), Vector3(0.14, 0.3, 0.17)],
 			[Bone.ARM_R, Tint.SKIN, Vector3(0.3, 0.78, 0), Vector3(0.12, 0.26, 0.13)],
 			[Bone.ARM_R, Tint.WOOD, Vector3(0.3, 0.74, 0.35), Vector3(0.06, 0.06, 1.7)],
+			[Bone.HEAD, Tint.HOOD, Vector3(0, 1.7, -0.02), Vector3(0.5, 0.16, 0.48)],
+			[Bone.HEAD, Tint.HOOD, Vector3(0, 1.5, -0.2), Vector3(0.5, 0.5, 0.12)],
+			[Bone.HEAD, Tint.HOOD, Vector3(-0.23, 1.5, -0.02), Vector3(0.06, 0.46, 0.36)],
+			[Bone.HEAD, Tint.HOOD, Vector3(0.23, 1.5, -0.02), Vector3(0.06, 0.46, 0.36)],
+			[Bone.HEAD, Tint.HOOD, Vector3(0.18, 1.86, -0.05), Vector3(0.05, 0.3, 0.12)],
+			[Bone.HEAD, Tint.BOW, Vector3(0, 1.3, 0.2), Vector3(0.26, 0.22, 0.1)],
+			[Bone.BODY, Tint.HOOD, Vector3(0, 0.95, -0.17), Vector3(0.62, 0.95, 0.08)],
+			[Bone.BODY, Tint.BOW, Vector3(0, 0.76, 0), Vector3(0.5, 0.09, 0.3)],
+			[Bone.ARM_L, Tint.BOW, Vector3(-0.3, 0.62, 0), Vector3(0.07, 0.08, 0.7)],
+			[Bone.ARM_L, Tint.BOW, Vector3(-0.3, 0.68, 0.45), Vector3(0.06, 0.07, 0.3)],
+			[Bone.ARM_L, Tint.BOW, Vector3(-0.3, 0.68, -0.45), Vector3(0.06, 0.07, 0.3)],
+			[Bone.ARM_L, Tint.BOW, Vector3(-0.3, 0.76, 0.66), Vector3(0.05, 0.12, 0.16)],
+			[Bone.ARM_L, Tint.BOW, Vector3(-0.3, 0.76, -0.66), Vector3(0.05, 0.12, 0.16)],
 			[Bone.ARM_R, Tint.STEEL, Vector3(0.3, 0.74, 1.32), Vector3(0.1, 0.05, 0.28)],
 		])
 	else:

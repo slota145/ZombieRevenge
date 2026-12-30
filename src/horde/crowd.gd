@@ -6,12 +6,12 @@ extends RefCounted
 ## graphics card moves the body.
 
 ## What a body does with its limbs; the shader knows the same numbers.
-enum Act { NONE, STRIKE, DEAD, PANIC, RISE }
+enum Act { NONE, STRIKE, DEAD, PANIC, RISE, AIM }
 
 const SLICES := 8
 const PERIOD := 0.1333
 ## How long each Act takes, in seconds.
-const ACT_TIME: Array[float] = [1.0, 0.5, 0.45, 1.0, 1.1]
+const ACT_TIME: Array[float] = [1.0, 0.5, 0.45, 1.0, 1.1, 1.1]
 ## Nobody wants to stand closer to another one.
 const ROOM := 0.6
 const GRID := 0.7
@@ -50,6 +50,8 @@ var alive := PackedByteArray()
 var health := PackedFloat32Array()
 ## Was hit a moment ago: shines.
 var flash := PackedByteArray()
+## Has lost the head and fights on without it.
+var headless := PackedByteArray()
 var target := PackedInt32Array()
 ## The clock of the crowd and the time when each slice thought last.
 var clock := 0.0
@@ -102,7 +104,7 @@ func add(at: Vector3, turned: float, its_look: float, its_kind: int, its_health:
 		a.resize(count)
 	for a: PackedInt32Array in [kind, state, act, target, _stun, _wind, _next, _before, _square]:
 		a.resize(count)
-	for a: PackedByteArray in [alive, flash, _hit, _around]:
+	for a: PackedByteArray in [alive, flash, _hit, _around, headless]:
 		a.resize(count)
 	_square[i] = -1
 	_settle(i, at, turned, its_look, its_kind, its_health)
@@ -134,6 +136,7 @@ func _settle(i: int, at: Vector3, turned: float, its_look: float, its_kind: int,
 	_cool[i] = 0.0
 	_wind[i] = 0
 	_around[i] = 0
+	headless[i] = 0
 	_enter_square(i)
 	fresh.append(i)
 

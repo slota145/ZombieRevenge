@@ -35,7 +35,7 @@ do krypty, ulepszasz ją i próbujesz znowu.
 - Widok z góry, lekko zza pleców. **Kamerę można obracać:** palcem po prawej stronie ekranu, prawym przyciskiem myszy
   albo Q i E. „W górę" na gałce to zawsze „od kamery".
 - Telefon: gałka po lewej, ciosy, czar, wskrzeszanie i rozkaz po prawej.
-- **Druga szansa:** gdy padnie, raz na run wstaje kosztem części armii. Bez armii nie wstanie.
+- **Druga szansa:** gdy padnie, raz na run wstaje kosztem części armii. Bez armii nie wstanie. **[P]** Kosztuje połowę armii.
 
 ## 4. Horda
 
@@ -83,7 +83,11 @@ Trupy układają się w wielką kupę i wchodzą po sobie na mury, jak w World W
 
 - **Alarm:** rośnie z czasem i hałasem, a z nim siła patroli. Zwiedzanie jest dozwolone, ale kosztuje.
 - **Skróty:** po pokonaniu bossa możesz zaczynać od dalszej strefy, ale z mniejszą liczbą ulepszeń.
-- **[P]** Strefa składa się losowo z ręcznie zrobionych kawałków, żeby las się nie znudził.
+- **[P]** Strefa składa się losowo z ręcznie zrobionych kawałków, żeby las się nie znudził. Tak działa P3: 15 kawałków
+  po 30 m, las z pasem farmy, na północy polana Łowczego.
+- **[P] Alarm w P3:** pasek 0–100. Rośnie z czasem, od krzyków, rogów, fali i wybuchów. Co 20 punktów przychodzi patrol
+  (2, 3, 4, 5, 6 strażników), a przy pełnym alarmie następny co 30 s. Patrol szuka władcy, aż go znajdzie.
+- **[P] Skrzynie:** trzy na mapie, z boku drogi. Każda daje dodatkowe ulepszenie.
 - **[P]** Miejsca „na później": cmentarz widać od pierwszego runu, a korzystasz z niego po odblokowaniu szkieletów.
 
 ## 6. Silni przeciwnicy
@@ -97,6 +101,10 @@ każdy ma słabość.
 | Paladyn (farmy) | rozwala po kilka zombiaków naraz | związać walką osobiście |
 | Inkwizytor (klasztor) | pali zwłoki | wskrzeszać szybciej, niż pali |
 
+**Łowczy w P3 [P]:** celuje (czerwona linia, można uskoczyć), ucieka, zostawia sidła i odkopuje tych, którzy go obskoczą.
+Po długim biegu musi złapać oddech i wtedy da się go dopaść. W połowie zdrowia wzywa trzech strażników i strzela po trzy
+strzały naraz.
+
 **[P]** Pokonanego silnego przeciwnika można wskrzesić na resztę runu.
 
 ## 7. Ulepszenia
@@ -106,8 +114,11 @@ każdy ma słabość.
 **[P]** Wybierasz 1 z 3, a wybór zmienia styl gry:
 
 - **Wybuchowe zombiaki:** padają z hukiem.
-- **Kości z odzysku:** trzy poległe szkielety składają się w kolosa.
+- **Kości z odzysku:** trzy poległe szkielety składają się w kolosa (później, razem ze szkieletami).
 - **Zgubiona głowa:** zombiak walczy dalej, tylko nie wie gdzie.
+
+- W P3 są też: Dłuższy kostur, Echo dusz, Szeroki gest, Grobowe espresso, Grube kości, Większe stado i Filcowe kapcie.
+- Wybór jest po 3, 8, 14, 21, 29, 38, 48 i 60 pokonanych oraz ze skrzyń. Bitwa wtedy czeka.
 
 ### W krypcie (na stałe, za dusze)
 
@@ -151,8 +162,8 @@ podbicia `BASE_LEVEL`; pilnuje tego CI.
 |---|---|---|
 | **P0. Szkielet** ✅ | projekt, menu główne, aktualizacje, wersje na PC i Androida | gra na telefonie aktualizuje się z menu |
 | **P1. Test hordy** ✅ | plac z murem, tłum i kupa trupów, licznik płynności | wiemy, ilu nieumarłych uciągnie telefon autora |
-| **P2. Walka** (zrobiona, autor sprawdza) | władca, ciosy, jeden czar, ludzie, wskrzeszanie świeżych trupów, rozkazy | pierwsze 20 zombiaków bawi |
-| **P3. Mały run** | las z kawałkiem farmy, alarm, około 6 ulepszeń, Łowczy, druga szansa | da się wygrać i przegrać |
+| **P2. Walka** ✅ | władca, ciosy, jeden czar, ludzie, wskrzeszanie świeżych trupów, rozkazy | pierwsze 20 zombiaków bawi |
+| **P3. Mały run** (zrobiony, autor sprawdza) | las z kawałkiem farmy, alarm, około 6 ulepszeń, Łowczy, druga szansa | da się wygrać i przegrać |
 | **P4. Mała krypta** | dusze, Stare Kości, atak i obrona | po przegranej chce się kliknąć „jeszcze raz" |
 
 P0 jest pierwszy, bo dzięki niemu każdy następny etap trafia na telefon jednym przyciskiem.

@@ -49,6 +49,32 @@ func run() -> void:
 	_touch(0, scene.order.get_global_rect().get_center(), false)
 	await _frames(2)
 	check(scene.battle.horde.charging and scene.order.text == "DO MNIE!", "the order button")
+	# three upgrades: chosen with the second finger while the first one stays on the stick
+	_touch(0, on_stick, true)
+	scene.battle._owed = 1
+	await _frames(4)
+	check(scene._upgrades != null and not scene.strike.visible, "three upgrades on the screen, the buttons are gone")
+	var card: Button = scene._upgrades.cards[1]
+	var id: Upgrades.Id = scene.battle.offer[1]
+	_touch(1, card.get_global_rect().get_center(), true)
+	_touch(1, card.get_global_rect().get_center(), false)
+	await _frames(2)
+	check(scene.battle.taken.is_empty(), "a finger that comes too early chooses nothing")
+	await create_timer(0.6).timeout
+	_touch(1, card.get_global_rect().get_center(), true)
+	_touch(1, card.get_global_rect().get_center(), false)
+	_touch(0, on_stick, false)
+	await _frames(3)
+	check(scene.battle.taken == [id] and scene._upgrades == null and scene.strike.visible, "the second finger chooses")
+	scene.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _frames(2)
+	var seconds: float = scene.battle.seconds
+	await _frames(5)
+	check(scene._pause != null and scene.battle.seconds == seconds, "the back button makes a pause")
+	scene.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _frames(5)
+	check(scene._pause == null and scene.battle.seconds > seconds, "and ends it")
+	scene.battle.lord.safe = 0.0
 	scene.battle.lord.hurt(1000.0)
 	scene._end_in = 0.1
 	for i: int in 200:

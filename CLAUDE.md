@@ -62,11 +62,14 @@
 - Tłumy: `src/horde/crowd.gd` to wspólna logika (tablice zamiast węzłów, każdy myśli co 0,13 s), z niej są `horde.gd`
   (nieumarli) i `src/battle/people.gd` (ludzie). `crowd_view.gd` i `crowd.gdshader` rysują cały tłum naraz i animują na
   karcie graficznej. Nie dodawaj węzła na postać.
-- Bitwa: `src/battle/battle.gd` to zasady bez obrazu, `battle_scene.gd` obraz i sterowanie. Po zmianie liczb puść
-  `tests/test_battle.gd`: gra w nim bot i wypisuje, jak mu poszło. Zrzuty: `tools/screenshot.sh <folder> 1600x720 battle`.
+- Run: `src/battle/battle.gd` to zasady bez obrazu, `battle_scene.gd` obraz i sterowanie. Świat składa `field.gd` z
+  kawałków w `pieces.gd`, ulepszenia są w `upgrades.gd`, Łowczy w `huntsman.gd`. Po zmianie liczb puść
+  `tests/test_battle.gd`: bot gra w nim cztery runy i wypisuje, jak mu poszło (ma wygrywać, ale nie z pełnym zdrowiem).
+  Zrzuty: `tools/screenshot.sh <folder> 1600x720 battle`.
 
 ## Stan
 
 P0 i P1 zrobione. Telefon autora (Galaxy S25 Ultra) ciągnie 1500 zombiaków w 119 kl./s z cieniami; słabszych telefonów nie
-sprawdziliśmy. P2 (walka) jest w grze, autorowi się podoba; trudności jeszcze nie ocenił. Test hordy przeniesiony do
-ustawień. Następny etap: P3, mały run. Zacznij go, gdy autor da znać.
+sprawdziliśmy. P2 (walka) autorowi się podoba, horda trzyma się razem. P3 (mały run) jest w grze i czeka
+na ocenę autora: trudność, Łowczy, ulepszenia, tempo alarmu. Test hordy jest w ustawieniach. Następny etap: P4, mała
+krypta. Zacznij go, gdy autor da znać.

@@ -10,6 +10,9 @@ var _next_bits := 0
 var _trail := MeshInstance3D.new()
 var _wave := MeshInstance3D.new()
 var _ring := MeshInstance3D.new()
+var _aim := MeshInstance3D.new()
+var _arrows: Array[Node3D] = []
+var _traps: Array[Node3D] = []
 var _reach := MeshInstance3D.new()
 
 
@@ -39,8 +42,27 @@ func _ready() -> void:
 	_ring.material_override = _light(Color(SOUL, 0.0))
 	_reach.mesh = _ring.mesh
 	_reach.material_override = _light(Color(SOUL, 0.3))
-	_reach.scale = Vector3(1, 0.3, 1) * LordState.RAISE_REACH
-	for node: MeshInstance3D in [_trail, _wave, _ring, _reach]:
+	_reach.scale = Vector3(1, 0.3, 1) * 5.0
+	var line := BoxMesh.new()
+	line.size = Vector3(0.22, 0.04, 1.0)
+	_aim.mesh = line
+	_aim.material_override = _light(Color(1.0, 0.3, 0.2, 0.5))
+	var solid := MenuFigures.solid()
+	for i: int in 9:
+		_arrows.append(MenuFigures.part(self, Vector3.ZERO, [[Vector3.ZERO, Vector3(0.07, 0.07, 1.1), Color("#8a6236")], [Vector3(0, 0, 0.6), Vector3(0.16, 0.1, 0.22), Color("#dfe5ea")],
+			[Vector3(0, 0, -0.5), Vector3(0.22, 0.05, 0.22), Color("#c94b3b")]], solid))
+	for i: int in Huntsman.TRAPS + 6:
+		var trap := Node3D.new()
+		add_child(trap)
+		for side: float in [-1.0, 1.0]:
+			var jaw: Array[Array] = [[Vector3(0, 0.05, side * 0.34), Vector3(0.8, 0.08, 0.1), Color("#8b939c")], [Vector3(0.37, 0.05, side * 0.17), Vector3(0.08, 0.08, 0.34), Color("#8b939c")],
+				[Vector3(-0.37, 0.05, side * 0.17), Vector3(0.08, 0.08, 0.34), Color("#8b939c")]]
+			for k: int in 4:
+				jaw.append([Vector3(-0.3 + k * 0.2, 0.15, side * 0.34), Vector3(0.07, 0.16, 0.06), Color("#d5dade")])
+			MenuFigures.part(trap, Vector3.ZERO, jaw, solid)
+		MenuFigures.part(trap, Vector3.ZERO, [[Vector3(0, 0.05, 0), Vector3(0.22, 0.06, 0.22), Color("#b3402f")]], solid)
+		_traps.append(trap)
+	for node: MeshInstance3D in [_aim, _trail, _wave, _ring, _reach]:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.visible = false
 		add_child(node)
@@ -80,9 +102,24 @@ func ring(at: Vector3, big: float) -> void:
 	_grow(_ring, at + Vector3(0, 0.12, 0), 0.0, 0.6, big, 0.7, 0.8)
 
 
+## A lost head jumps away.
+func head(at: Vector3) -> void:
+	var one := MenuFigures.part(self, at, [[Vector3.ZERO, Vector3(0.4, 0.44, 0.38), Color("#a9c48f")], [Vector3(0, 0.25, -0.03), Vector3(0.36, 0.08, 0.34), Color("#3b2c22")],
+		[Vector3(-0.1, 0.05, 0.2), Vector3(0.13, 0.13, 0.03), Color("#f1eed6")], [Vector3(0.1, 0.04, 0.2), Vector3(0.09, 0.09, 0.03), Color("#f1eed6")]], MenuFigures.solid())
+	var away := Vector2.from_angle(randf() * TAU) * 2.0
+	var t := create_tween().set_parallel()
+	t.tween_property(one, "position:x", at.x + away.x, 0.9)
+	t.tween_property(one, "position:z", at.z + away.y, 0.9)
+	t.tween_property(one, "position:y", 0.2, 0.9).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+	t.tween_property(one, "rotation", Vector3(9, 4, 7), 0.9)
+	t.chain().tween_interval(1.5)
+	t.chain().tween_callback(one.queue_free)
+
+
 ## Draws what the lord does now, and the circle in which he can raise somebody.
 func show_lord(lord: LordState, bodies: int) -> void:
 	_reach.visible = bodies > 0
+	_reach.scale = Vector3(1, 0.2, 1) * lord.raise_reach
 	_reach.position = lord.position + Vector3(0, 0.06, 0)
 	var on := lord.doing == LordState.Doing.STRIKE and lord.progress > 0.3 and lord.progress < 0.9
 	_trail.visible = on
@@ -90,8 +127,33 @@ func show_lord(lord: LordState, bodies: int) -> void:
 		var t := (lord.progress - 0.3) / 0.6
 		_trail.position = lord.position + Vector3(0, 1.0, 0)
 		_trail.rotation.y = lord.yaw + lord.side * lerpf(-0.7, 0.7, t)
-		_trail.scale = Vector3.ONE * lerpf(1.7, 2.2, t)
+		_trail.scale = Vector3.ONE * lord.strike_reach * lerpf(0.7, 0.92, t)
 		(_trail.material_override as StandardMaterial3D).albedo_color.a = 0.75 * (1.0 - t)
+
+
+## Arrows, traps, and the line on the ground where the Huntsman aims.
+func show_huntsman(h: Huntsman) -> void:
+	for i: int in _arrows.size():
+		_arrows[i].visible = i < h.arrows.size()
+		if i < h.arrows.size():
+			var a := h.arrows[i]
+			_arrows[i].position = Vector3(a.at.x, 1.15, a.at.y)
+			_arrows[i].rotation.y = atan2(a.way.x, a.way.y)
+	for i: int in _traps.size():
+		_traps[i].visible = i < h.traps.size()
+		if i < h.traps.size():
+			var t := h.traps[i]
+			_traps[i].position = Vector3(t.at.x, 0.02, t.at.y)
+			var shut := clampf(t.closed * 8.0, 0.0, 1.0) * 1.25
+			(_traps[i].get_child(0) as Node3D).rotation.x = shut
+			(_traps[i].get_child(1) as Node3D).rotation.x = -shut
+	_aim.visible = h.aim != Vector2.ZERO and h.alive()
+	if _aim.visible:
+		var here := Vector2(h.people.x[h.me], h.people.z[h.me])
+		var middle := here + h.aim * 9.0
+		_aim.position = Vector3(middle.x, 0.08, middle.y)
+		_aim.rotation.y = atan2(h.aim.x, h.aim.y)
+		_aim.scale = Vector3(1, 1, 17.0)
 
 
 func wave(lord: LordState) -> void:

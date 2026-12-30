@@ -161,8 +161,11 @@ func open_settings() -> void:
 	_cover(SettingsPanel.new())
 
 
-## For now the game is the first battle (stage P2).
+## For now the game is a small run (stage P3).
 func open_play() -> void:
+	play.text = "Kopię grób..."  # the world takes a moment
+	await get_tree().process_frame
+	await get_tree().process_frame
 	get_tree().change_scene_to_file("res://scenes/battle.tscn")
 
 

@@ -2,7 +2,7 @@ shader_type spatial;
 // One body of a crowd: an undead or one of the living. CrowdView writes a body only when it thinks (every Crowd.PERIOD);
 // in between this shader moves it from its old place to the new one and swings its limbs.
 // Mesh: UV.x = bone (0 body, 1 head, 2-3 arms, 4-5 legs), UV.y = colour (CrowdView.Tint), UV2 = height and depth of the joint.
-// COLOR = (kind + look 0..1, gait + 2 when just hit, act + its progress or pose, yaw / TAU);
+// COLOR = (kind + look 0..1, gait + 2 when just hit, act + its progress or pose, yaw / TAU + 2 without the head);
 // INSTANCE_CUSTOM = (old place - new place, old yaw - new yaw).
 render_mode cull_back, diffuse_lambert, specular_disabled;
 
@@ -11,7 +11,8 @@ const int STRIKE = 1;
 const int DEAD = 2;
 const int PANIC = 3;
 const int RISE = 4;
-const float ACT_TIME[5] = {1.0, 0.5, 0.45, 1.0, 1.1};
+const int AIM = 5;
+const float ACT_TIME[6] = {1.0, 0.5, 0.45, 1.0, 1.1, 1.1};
 const vec3 SOUL = vec3(0.2, 1.0, 0.45);
 
 uniform bool living = false;
@@ -23,7 +24,7 @@ uniform vec4 raise_at = vec4(0.0);
 uniform vec3 skins[4] : source_color;
 uniform vec3 shirts[5] : source_color;
 uniform vec3 trousers[3] : source_color;
-uniform vec3 fixed_colors[11] : source_color; // from CrowdView.Tint.BONE on
+uniform vec3 fixed_colors[13] : source_color; // from CrowdView.Tint.BONE on
 
 varying flat vec3 paint;
 varying flat vec3 shine;
@@ -53,6 +54,8 @@ float some(float look, float n) {
 void vertex() {
 	float look = fract(COLOR.r);
 	int kind = int(COLOR.r);
+	bool beheaded = COLOR.a > 1.5;
+	bool hunts = living && kind == 2;
 	bool hit = COLOR.g > 1.5;
 	float gait = hit ? COLOR.g - 2.0 : COLOR.g;
 	int act = int(COLOR.b);
@@ -96,6 +99,11 @@ void vertex() {
 			turn = around_x(-side * swing * 0.7);
 			if (act == PANIC) { // both hands up, waving
 				turn = around_z(side * -0.35 + 0.3 * sin(now * 17.0 + side)) * around_x(-2.7 + 0.35 * sin(now * 14.0 + side * 2.0));
+			} else if (hunts && act == AIM) { // the left hand holds the bow, the right one pulls
+				turn = side > 0.0 ? around_x(-1.5) : around_y(0.5 * done) * around_x(-1.5);
+				shift.z = side > 0.0 ? 0.0 : -0.3 * smoothstep(0.1, 0.6, done);
+			} else if (hunts && act == STRIKE) {
+				turn = around_x(-1.6 * blow);
 			} else if (kind == 1) { // a guard holds his spear in front of him
 				turn = bone == 3 ? around_x(-0.15 * blow) : around_x(-0.7);
 				shift.z = bone == 3 ? (done < 0.35 && act == STRIKE ? -0.35 * done / 0.35 : blow * 0.75) : 0.0;
@@ -115,9 +123,12 @@ void vertex() {
 	// what this one does not have: a pot (only Zbyszek), a helmet and the like (only guards), hair, a hat, a lost hand
 	bool guard = kind == 1;
 	bool pot = kind == 2 && !living;
-	bool hat = living && !guard && some(look, 4.0) > 0.55;
+	bool hat = living && !guard && !hunts && some(look, 4.0) > 0.55;
 	if ((tint == 14 && !pot) || (tint >= 15 && tint <= 18 && !guard) || (tint == 19 && !hat)
-			|| (tint == 13 && (pot || guard || hat || some(look, 4.0) < 0.15)) || (!living && bone == 3 && some(look, 5.0) < 0.12)) {
+			|| (tint == 13 && (pot || guard || hat || hunts || some(look, 4.0) < 0.15)) || (!living && bone == 3 && some(look, 5.0) < 0.12)) {
+		p = joint;
+	}
+	if ((tint >= 20 && !hunts) || (beheaded && bone == 1)) {
 		p = joint;
 	}
 	// the whole body: leans ahead while walking, lies in the pile, falls on its back
@@ -127,8 +138,8 @@ void vertex() {
 	n = body * n;
 	p.y += abs(cos(beat)) * 0.05 * gait + 0.25 * lying + 0.16 * down;
 	p.z += 0.8 * down; // it falls where it stood
-	p *= mix(0.92, 1.1, some(look, 6.0));
-	mat3 yaw = around_y(COLOR.a * TAU + INSTANCE_CUSTOM.w * back);
+	p *= hunts ? 1.3 : mix(0.92, 1.1, some(look, 6.0));
+	mat3 yaw = around_y(fract(COLOR.a) * TAU + INSTANCE_CUSTOM.w * back);
 	VERTEX = yaw * p + INSTANCE_CUSTOM.xyz * back;
 	NORMAL = yaw * n;
 
@@ -139,14 +150,14 @@ void vertex() {
 	} else if (tint < 6) {
 		paint = trousers[int(some(look, 9.0) * 2.99)];
 	} else {
-		paint = fixed_colors[clamp(tint - 9, 0, 10)];
+		paint = fixed_colors[clamp(tint - 9, 0, 12)];
 	}
 	shine = vec3(0.0);
 	if (hit) {
 		shine = vec3(0.75);
 	} else if (act == RISE) {
 		shine = SOUL * 0.7 * (1.0 - done);
-	} else if (act == DEAD && living) {
+	} else if (act == DEAD && living && !hunts) {
 		float far = distance(MODEL_MATRIX[3].xz, raise_at.xz);
 		if (far < raise_at.w) {
 			shine = SOUL * (0.28 + 0.2 * sin(now * 5.0));

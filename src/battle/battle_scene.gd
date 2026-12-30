@@ -1,11 +1,15 @@
 extends Node3D
-## Stage P2: the first battle. Shows Battle, gives it the wishes of the player, and tells the player what to do next.
+## Stage P3: a small run. Shows Battle, gives it the wishes of the player, and tells the player what to do next.
 
 const SOUNDS: Dictionary[StringName, AudioStream] = {
 	&"swing": preload("res://assets/sounds/swing.ogg"), &"hit": preload("res://assets/sounds/hit.ogg"), &"scream": preload("res://assets/sounds/scream.ogg"),
 	&"fall": preload("res://assets/sounds/fall.ogg"), &"bones": preload("res://assets/sounds/bones.ogg"), &"wave": preload("res://assets/sounds/wave.ogg"),
 	&"raise": preload("res://assets/sounds/raise.ogg"), &"lord_hurt": preload("res://assets/sounds/lord_hurt.ogg"), &"alarm": preload("res://assets/sounds/alarm.ogg"),
 	&"groan": preload("res://assets/sounds/groan.ogg"), &"full": preload("res://assets/sounds/click.ogg"), &"nothing": preload("res://assets/sounds/click.ogg"),
+	&"shot": preload("res://assets/sounds/shot.ogg"), &"trap": preload("res://assets/sounds/trap.ogg"), &"puff": preload("res://assets/sounds/puff.ogg"), &"whistle": preload("res://assets/sounds/whistle.ogg"),
+	&"boom": preload("res://assets/sounds/boom.ogg"), &"pop": preload("res://assets/sounds/pop.ogg"), &"chest": preload("res://assets/sounds/chest.ogg"),
+	&"huntsman": preload("res://assets/sounds/alarm.ogg"), &"patrol": preload("res://assets/sounds/alarm.ogg"), &"kick": preload("res://assets/sounds/hit.ogg"),
+	&"second": preload("res://assets/sounds/bones.ogg"), &"risen": preload("res://assets/sounds/raise.ogg"),
 }
 const MUSIC := preload("res://assets/sounds/menu_music.ogg")
 
@@ -24,7 +28,15 @@ var _place: FieldView
 var _undead := CrowdView.new()
 var _living := CrowdView.new(true)
 var _effects := Effects.new()
+## To the nearest of the living, and to the Huntsman.
 var _arrow := Node3D.new()
+var _red_arrow := Node3D.new()
+var _upgrades: UpgradePanel
+var _pause: MenuPanel
+var _alarm := ProgressBar.new()
+var _alarm_text := UiStyle.label("", 18)
+var _boss := VBoxContainer.new()
+var _boss_health := ProgressBar.new()
 var _ui := Control.new()
 var _health := ProgressBar.new()
 var _army := UiStyle.label("", 28)
@@ -44,19 +56,21 @@ func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	SoundSettings.prepare()
 	DisplayServer.screen_set_keep_on(true)
-	battle = Battle.new()
+	battle = Battle.new(randi() % 1000000)
 	_place = FieldView.new()
 	add_child(_place)
 	_place.show_field(battle.field)
 	add_child(_undead)
 	add_child(_living)
-	_undead.show_crowd(battle.horde, battle.people.count + 10)
-	_living.show_crowd(battle.people)
+	_undead.show_crowd(battle.horde, 260)
+	_living.show_crowd(battle.people, 260)
 	add_child(_lord)
 	add_child(_effects)
-	MenuFigures.part(_arrow, Vector3(0, 0.15, 0), [[Vector3(0, 0, 3.3), Vector3(0.24, 0.06, 0.9), Color.WHITE], [Vector3(0, 0, 3.85), Vector3(0.9, 0.06, 0.25), Color.WHITE],
-		[Vector3(0, 0, 4.1), Vector3(0.56, 0.06, 0.25), Color.WHITE], [Vector3(0, 0, 4.33), Vector3(0.22, 0.06, 0.2), Color.WHITE]], MenuFigures.glowing(Color("#ffb35c"), 0.6))
-	add_child(_arrow)
+	for a: Array in [[_arrow, Color("#ffb35c"), 0.85], [_red_arrow, Color("#ff5340"), 1.3]]:
+		var part := MenuFigures.part(a[0], Vector3(0, 0.15, 0), [[Vector3(0, 0, 3.3), Vector3(0.24, 0.06, 0.9), Color.WHITE], [Vector3(0, 0, 3.85), Vector3(0.9, 0.06, 0.25), Color.WHITE],
+			[Vector3(0, 0, 4.1), Vector3(0.56, 0.06, 0.25), Color.WHITE], [Vector3(0, 0, 4.33), Vector3(0.22, 0.06, 0.2), Color.WHITE]], MenuFigures.glowing(a[1], 0.6))
+		part.scale = Vector3(a[2], 1.0, a[2])
+		add_child(a[0])
 	camera.fov = 45.0
 	add_child(camera)
 	for i: int in 8:
@@ -98,14 +112,23 @@ func _build_ui() -> void:
 	corner.position = Vector2(margin, 18)
 	corner.add_theme_constant_override("separation", 0)
 	_ui.add_child(corner)
-	_health.custom_minimum_size = Vector2(300, 26)
-	_health.max_value = LordState.HEALTH
-	_health.show_percentage = false
-	_health.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_health.add_theme_stylebox_override("background", UiStyle.box(Color(0.04, 0.05, 0.08, 0.85), UiStyle.EDGE, Vector2.ZERO))
-	_health.add_theme_stylebox_override("fill", UiStyle.box(Color("#3fae7a"), UiStyle.EDGE, Vector2.ZERO))
+	_bar(_health, Vector2(300, 26), LordState.HEALTH, Color("#3fae7a"))
 	corner.add_child(_health)
-	for l: Label in [_army, _left, hint]:
+	_bar(_alarm, Vector2(300, 18), 100.0, Color("#d98a35"))
+	corner.add_child(_alarm)
+	corner.add_child(_alarm_text)
+	_boss.add_theme_constant_override("separation", 0)
+	_boss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var name_of_boss := UiStyle.label("Łowczy", 26)
+	name_of_boss.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss.add_child(name_of_boss)
+	_bar(_boss_health, Vector2(460, 22), 1.0, Color("#b8402f"))
+	_boss.add_child(_boss_health)
+	_boss.visible = false
+	_ui.add_child(_boss)
+	_boss.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_boss.offset_top = 10.0
+	for l: Label in [_army, _left, hint, _alarm_text, name_of_boss]:
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 		l.add_theme_constant_override("outline_size", 7)
 	corner.add_child(_army)
@@ -122,7 +145,7 @@ func _build_ui() -> void:
 
 	var menu := UiStyle.button("Menu", 19, Vector2(0, 50))
 	menu.focus_mode = Control.FOCUS_NONE
-	menu.pressed.connect(go_back)
+	menu.pressed.connect(pause)
 	_ui.add_child(menu)
 	menu.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	menu.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -148,6 +171,76 @@ func _build_ui() -> void:
 		order.note = "F"
 
 
+func _bar(bar: ProgressBar, side: Vector2, most: float, color: Color) -> void:
+	bar.custom_minimum_size = side
+	bar.max_value = most
+	bar.step = most / 200.0
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("background", UiStyle.box(Color(0.04, 0.05, 0.08, 0.85), UiStyle.EDGE, Vector2.ZERO))
+	bar.add_theme_stylebox_override("fill", UiStyle.box(color, UiStyle.EDGE, Vector2.ZERO))
+
+
+## The buttons under the fingers; hidden under every panel.
+func _controls(on: bool) -> void:
+	for c: Control in [strike, wave, raise, order, hint]:
+		c.visible = on
+	stick.visible = on and _phone
+	_mouse_strike = false
+
+
+## Also the back button of the phone: a run must not end by one wrong touch.
+func pause() -> void:
+	if end:
+		go_back()
+		return
+	if _pause:
+		_go_on()
+		return
+	if _upgrades:
+		return
+	_controls(false)
+	_pause = MenuPanel.new("Przerwa")
+	_pause.add_text("Zombiaki stoją i udają, że to ich pomysł.", 21, UiStyle.FADED)
+	if not battle.taken.is_empty():
+		var names: Array[String] = []
+		for id: Upgrades.Id in battle.taken:
+			names.append(Upgrades.title(id))
+		_pause.add_text("Ulepszenia: " + ", ".join(names), 21)
+	var leave := UiStyle.button("Zakończ run")
+	leave.pressed.connect(go_back)
+	_pause.column.add_child(leave)
+	_pause.back.text = "Graj dalej"
+	UiStyle.shine(_pause.back)
+	_pause.back_pressed.connect(_go_on)
+	_ui.add_child(_pause)
+
+
+func _go_on() -> void:
+	_pause.queue_free()
+	_pause = null
+	_controls(true)
+
+
+func _offer_upgrades() -> void:
+	_controls(false)
+	_upgrades = UpgradePanel.new(battle.offer)
+	_upgrades.chosen.connect(_choose)
+	_ui.add_child(_upgrades)
+	_sound(&"chest")
+
+
+func _choose(id: Upgrades.Id) -> void:
+	if not _upgrades:
+		return
+	battle.choose(id)
+	_upgrades.queue_free()
+	_upgrades = null
+	_controls(true)
+	_tell("Nowa sztuczka: %s" % Upgrades.title(id))
+	_effects.ring(battle.lord.position, 4.0)
+
+
 func give_order() -> void:
 	battle.order(Battle.Order.FOLLOW if battle.horde.charging else Battle.Order.CHARGE)
 	order.text = "DO MNIE!" if battle.horde.charging else "ATAK!"
@@ -156,18 +249,20 @@ func give_order() -> void:
 
 
 func _process(delta: float) -> void:
-	if end:
+	if end or _pause:
 		return
 	_time += delta
 	var step := minf(delta, 0.1)
 	battle.way = camera.way(stick.wish())
 	battle.strike = strike.held or _mouse_strike or Input.is_physical_key_pressed(KEY_J)
 	battle.advance(step)
+	if not battle.offer.is_empty() and not _upgrades:
+		_offer_upgrades()
 	_undead.update(battle.thought_horde)
 	_living.update(battle.thought_people)
 	_show_lord(delta)
 	_show_events()
-	camera.follow(battle.lord.position + Vector3(0, 1.0, 0) + Vector3(0, 0, -2.0).rotated(Vector3.UP, camera.turned), delta)
+	_look(delta)
 	_said -= delta
 	_news -= delta
 	if _said <= 0.0:
@@ -177,6 +272,21 @@ func _process(delta: float) -> void:
 		_end_in -= delta
 		if _end_in <= 0.0:
 			_show_end()
+
+
+## At the lord, a little ahead; in the fight with the Huntsman at both of them.
+func _look(delta: float) -> void:
+	var at := battle.lord.position + Vector3(0, 1.0, 0)
+	var h := battle.huntsman
+	var to := Vector3(battle.people.x[h.me], 0, battle.people.z[h.me]) - battle.lord.position
+	to.y = 0.0
+	if h.awake and h.alive() and to.length() < 28.0:
+		camera.farther = 6.0
+		at += (to * 0.4).limit_length(6.0)
+	else:
+		camera.farther = 0.0
+		at += Vector3(0, 0, -2.0).rotated(Vector3.UP, camera.turned)
+	camera.follow(at, delta)
 
 
 func _show_lord(delta: float) -> void:
@@ -189,8 +299,13 @@ func _show_lord(delta: float) -> void:
 	_lord.side = l.side
 	_lord.moving = l.moving
 	_lord.flash = l.flash
-	if l.health <= 0.0:
-		_lord.fallen = minf(_lord.fallen + delta * 1.2, 1.0)
+	var down := l.health <= 0.0 and (battle.rising <= 0.0 or battle.rising > 0.6)
+	_lord.show_fall(clampf(_lord.fallen + delta * (1.3 if down else -2.0), 0.0, 1.0))
+	_effects.show_huntsman(battle.huntsman)
+	_alarm.value = battle.alarm
+	_boss.visible = battle.huntsman.awake
+	_boss_health.value = battle.huntsman.health()
+	hint.offset_top = 78.0 if _boss.visible else 20.0
 	if l.health < _health_before - 0.01:
 		_sound(&"lord_hurt")
 		_effects.bits(l.position + Vector3(0, 1.6, 0), MenuFigures.BONE, 6)
@@ -201,11 +316,11 @@ func _show_lord(delta: float) -> void:
 	var bodies := battle.bodies_in_reach()
 	var room := battle.horde.alive_count < battle.limit()
 	_undead.show_reach(l.position, 0.0)
-	_living.show_reach(l.position, LordState.RAISE_REACH if room else 0.0)
+	_living.show_reach(l.position, l.raise_reach if room else 0.0)
 	_effects.show_lord(l, bodies if room else 0)
 	raise.golden = bodies > 0 and room
 	raise.note = ("trupów: %d" % bodies if bodies > 0 else "brak trupów") + ("" if _phone else " (R)")
-	wave.waiting = l.wave_cool / LordState.WAVE_EVERY
+	wave.waiting = l.wave_cool / l.wave_every
 	# where the nearest of the living is, when he is not on the screen
 	var who := battle.people.nearest(l.position.x, l.position.z, 500.0)
 	_arrow.visible = false
@@ -214,6 +329,11 @@ func _show_lord(delta: float) -> void:
 		_arrow.visible = to.length() > 11.0
 		_arrow.position = l.position
 		_arrow.rotation.y = atan2(to.x, to.y)
+	var h := battle.huntsman
+	var lair := Vector2(battle.people.x[h.me] - l.position.x, battle.people.z[h.me] - l.position.z)
+	_red_arrow.visible = h.alive() and lair.length() > 12.0 and battle.people.fallen > 0
+	_red_arrow.position = l.position
+	_red_arrow.rotation.y = atan2(lair.x, lair.y)
 
 
 func _show_events() -> void:
@@ -231,7 +351,33 @@ func _show_events() -> void:
 			&"wave":
 				_effects.wave(battle.lord)
 			&"raise":
-				_effects.ring(at, LordState.RAISE_REACH)
+				_effects.ring(at, battle.lord.raise_reach)
+			&"boom":
+				_effects.bits(at, Color("#ff9a3c"), 14, 7.0)
+				_effects.bits(at, MenuFigures.SOUL, 10, 5.0)
+			&"pop":
+				_effects.bits(at, MenuFigures.SOUL, 6, 4.0)
+				_effects.head(at)
+			&"trap", &"kick":
+				_effects.bits(at, Color("#d5dade"), 8, 3.5)
+			&"puff":
+				_effects.bits(at, Color("#e8ecf0"), 8, 1.5)
+				_tell("Łowczy się zasapał! Teraz go dopadnij!")
+			&"whistle":
+				_tell("Łowczy gwiżdże po pomoc i strzela po trzy strzały naraz!")
+			&"huntsman":
+				_tell("Łowczy! Uskakuj z czerwonej linii i uważaj na sidła. Zapędź go w róg, w końcu się zasapie.")
+				_news = 6.0
+			&"patrol":
+				_tell("Alarm rośnie: idzie po Ciebie patrol!")
+			&"chest":
+				_place.open_chest(Vector2(at.x, at.z))
+				_effects.bits(at, Color("#b08d45"), 12, 4.0)
+			&"second":
+				_tell("Druga szansa! Rozsypało się za Ciebie tyle zombiaków: %d." % battle.paid)
+			&"risen":
+				_effects.ring(at, 6.0)
+				_tell("Stoisz! Drugi raz się to nie uda.")
 			&"full":
 				_tell("Więcej nie utrzymasz. Limit rośnie z każdym pokonanym.")
 			&"nothing":
@@ -267,6 +413,7 @@ func _tell(text: String) -> void:
 func _say() -> void:
 	_army.text = "Armia: %d / %d" % [battle.horde.alive_count, battle.limit()]
 	_left.text = "Żywi: %d  ·  %d kl./s" % [battle.people.alive_count, Engine.get_frames_per_second()]
+	_alarm_text.text = "Alarm" if battle.alarm < 100.0 else "Alarm: cała okolica Cię szuka!"
 	if _news > 0.0:
 		return
 	if battle.over():
@@ -277,25 +424,26 @@ func _say() -> void:
 		hint.text = "Twój pierwszy rekrut! Stań przy nim i użyj WSTAŃ!"
 	elif battle.most < 6:
 		hint.text = "Szukaj samotnych chłopów. Strażników z włóczniami lepiej na razie omijać."
-	elif battle.most < 12:
+	elif battle.most < 11:
 		hint.text = "ATAK! wyśle hordę na żywych, a DO MNIE! zawoła ją z powrotem."
+	elif not battle.huntsman.awake and battle.most < 20:
+		hint.text = "Czerwona strzałka prowadzi do Łowczego. Zbierz większą hordę, zajrzyj po skrzynie i ruszaj."
 	else:
 		hint.text = ""
 
 
 func _show_end() -> void:
 	var won := battle.won()
-	end = MenuPanel.new("Wioska jest Twoja!" if won else "Kupka kości")
-	end.add_text("Wszyscy zmienili stronę albo leżą i się zastanawiają." if won else "Kości do kości, korona na głowę i jeszcze raz.", 21, UiStyle.FADED)
-	end.add_text("Czas: %d:%02d\nNajwiększa armia: %d\nWskrzeszeni: %d\nPokonani: %d" % [int(battle.seconds) / 60, int(battle.seconds) % 60, battle.most, battle.raised, battle.people.fallen], 23)
+	end = MenuPanel.new("Las jest Twój!" if won else "Kupka kości")
+	end.add_text("Łowczy upolowany. Zombiaki kłócą się o jego kapelusz." if won else "Kości do kości, korona na głowę i jeszcze raz.", 21, UiStyle.FADED)
+	end.add_text("Czas: %d:%02d\nNajwiększa armia: %d\nWskrzeszeni: %d\nPokonani: %d\nUlepszenia: %d" % [int(battle.seconds) / 60, int(battle.seconds) % 60, battle.most, battle.raised, battle.people.fallen, battle.taken.size()], 23)
 	var again := UiStyle.button("Jeszcze raz")
 	UiStyle.shine(again)
 	again.pressed.connect(get_tree().reload_current_scene)
 	end.column.add_child(again)
 	end.back.text = "Menu"
 	end.back_pressed.connect(go_back)
-	for c: Control in [strike, wave, raise, order, stick, hint]:
-		c.visible = false
+	_controls(false)
 	_ui.add_child(end)
 
 
@@ -305,7 +453,9 @@ func go_back() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
-		go_back()
+		pause()
+	elif what == NOTIFICATION_APPLICATION_PAUSED and is_node_ready() and not end and not _pause:
+		pause()
 
 
 func _input(event: InputEvent) -> void:
@@ -316,10 +466,10 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _phone and event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and event.is_pressed():
 		_mouse_strike = true
-	elif event is InputEventKey and event.is_pressed() and not event.is_echo():
+	elif event is InputEventKey and event.is_pressed() and not event.is_echo() and (not (_pause or _upgrades or end) or (event as InputEventKey).physical_keycode == KEY_ESCAPE):
 		match (event as InputEventKey).physical_keycode:
 			KEY_ESCAPE:
-				go_back()
+				pause()
 			KEY_SPACE, KEY_K:
 				battle.ask_wave()
 			KEY_R, KEY_L:

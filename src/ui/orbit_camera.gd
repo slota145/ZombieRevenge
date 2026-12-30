@@ -9,6 +9,9 @@ const HIGHEST := 1.25
 var turned := 0.0
 var tilt := 0.78
 var distance := 17.0
+## So much farther for now, to show more.
+var farther := 0.0
+var _farther := 0.0
 var _finger := -1
 var _at := Vector3.ZERO
 
@@ -23,7 +26,8 @@ func follow(at: Vector3, delta: float) -> void:
 	if is_processing_unhandled_input():
 		turned += (float(Input.is_physical_key_pressed(KEY_E)) - float(Input.is_physical_key_pressed(KEY_Q))) * minf(delta, 0.1) * 2.2
 	var back := Vector3(sin(turned) * cos(tilt), sin(tilt), cos(turned) * cos(tilt))
-	position = _at + back * distance
+	_farther = lerpf(_farther, farther, minf(delta * 2.0, 1.0))
+	position = _at + back * (distance + _farther)
 	rotation = Vector3(-tilt, turned, 0)
 
 

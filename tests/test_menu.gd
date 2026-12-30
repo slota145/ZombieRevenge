@@ -40,11 +40,11 @@ func run() -> void:
 	DirAccess.remove_absolute(FILE)
 
 	menu.play.pressed.emit()
-	await wait_frames(4)
+	await wait_frames(8)
 	check(current_scene.name == "Battle", "Graj starts the battle")
-	current_scene.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	current_scene.go_back()
 	await wait_frames(4)
-	check(current_scene.name == "MainMenu", "the back button goes to the menu")
+	check(current_scene.name == "MainMenu", "and back to the menu")
 	current_scene.settings.pressed.emit()
 	await wait_frames(2)
 	for b: Node in current_scene.panel.column.get_children():
