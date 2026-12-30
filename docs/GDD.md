@@ -1,0 +1,162 @@
+# ZombieRevenge: projekt gry
+
+> Tytuł roboczy (istnieje już gra Segi o tej nazwie, przed wydaniem wybierzemy inny).
+> **[P]** = propozycja Claude, autor jeszcze jej nie zatwierdził. Bez znaczka = ustalone z autorem.
+> Liczby są punktem startu, poprawimy je po graniu.
+
+## 1. Gra w trzech zdaniach
+
+Jesteś władcą nieumarłych i budzisz się bez armii. Kładziesz pierwszych ludzi własnoręcznie, wskrzeszasz ich
+i z garstki głupkowatych zombiaków robisz hordę, która wejdzie po sobie na mury stolicy. Gdy przegrasz, wracasz
+do krypty, ulepszasz ją i próbujesz znowu.
+
+- **Gatunek:** roguelike akcji z armią. **Platformy:** PC i telefon (Android).
+- **Wygląd:** voxelowy, jak w NewHaven. **Klimat:** mroczny świat, głupkowate zombiaki.
+- **Narzędzia:** Godot 4.7.2 i Blender.
+- Inspiracją jest motyw Nocnego Króla, ale władca, świat i nazwy są nasze własne.
+
+## 2. Przebieg runu
+
+1. Wychodzisz z krypty, sam.
+2. Zwiedzasz strefę: szukasz ofiar, trupów i skarbów.
+3. Walczysz, wskrzeszasz poległych, wybierasz ulepszenia na ten run.
+4. Pokonujesz bossa strefy i idziesz dalej.
+5. Zdobywasz stolicę albo giniesz. Tak czy inaczej wracasz do krypty z duszami.
+
+**[P]** Cel: pierwsze runy 10–20 minut, pełny run około godziny, z zapisem w trakcie (ważne na telefonie).
+
+## 3. Władca
+
+- Sterujesz nim osobiście. Walczy wręcz, czaruje i dowodzi.
+- Na początku runu jego ciosy są kluczowe. Później główną robotę robi horda, a on dobija, czaruje i kieruje.
+- **[P]** Rozkazy: za mną, atakuj, trzymaj pozycję, wchodź na mur.
+- **[P]** Widok z góry, lekko zza pleców. Telefon: gałka po lewej, atak, czary i rozkazy po prawej.
+- **Druga szansa:** gdy padnie, raz na run wstaje kosztem części armii. Bez armii nie wstanie.
+
+## 4. Horda
+
+- **Wróg jest surowcem.** Na początku wskrzeszasz tylko świeże trupy; krypta odblokowuje kolejne rodzaje.
+- **Limit armii:** władca utrzyma tylko określoną moc nieumarłych. Limit rośnie w trakcie runu.
+- **[P]** Z kogo powstał, takim jest nieumarłym:
+
+| Trup | Nieumarły | Rola |
+|---|---|---|
+| chłop | zombiak | tani tłum |
+| łucznik | szkielet łucznik | strzela z tyłu |
+| rycerz | upiorny rycerz | mocny, zajmuje dużo limitu |
+| zwierzę (ulepszenie krypty) | zombie wilk, niedźwiedź, krowa | szybkość albo siła |
+
+- **[P]** Zombiaki się potykają, gubią głowy i zagapiają. Żarty nie mogą przeszkadzać w słuchaniu rozkazów.
+
+### Kupa trupów
+
+Trupy układają się w wielką kupę i wchodzą po sobie na mury, jak w World War Z.
+
+- **[P]** Wskazujesz mur, horda biegnie i układa się w rampę, a reszta i władca wchodzą po niej.
+- **[P]** Wyższy mur wymaga większej hordy: palisada kilkunastu trupów, stolica prawdziwych tłumów.
+- **[P]** Obrońcy rozwalają kupę ogniem i wrzątkiem. Opłaca się najpierw ich uciszyć.
+- **[P]** Bez prawdziwej fizyki setek ciał: gra wyznacza kształt kupy i wolne miejsca, a trupy się na nie wspinają.
+
+## 5. Świat
+
+Świat do zwiedzania, podzielony na strefy o rosnącej trudności. Każda ma inny problem, nie tylko mocniejszych ludzi.
+
+**[P]** Lista stref (autor podał przykład: las, farmy, miasta, zamki, stolica):
+
+| Strefa | Problem |
+|---|---|
+| Las | mało ludzi, polujesz na pojedyncze ofiary |
+| Farmy | dużo słabych trupów, ale dzwon wzywa pomoc |
+| Miasto | wąskie uliczki, horda się korkuje |
+| Klasztor | kapłani odsyłają nieumarłych do ziemi |
+| Zamek | mury, łucznicy i brama |
+| Stolica | wszystko naraz |
+
+- **Alarm:** rośnie z czasem i hałasem, a z nim siła patroli. Zwiedzanie jest dozwolone, ale kosztuje.
+- **Skróty:** po pokonaniu bossa możesz zaczynać od dalszej strefy, ale z mniejszą liczbą ulepszeń.
+- **[P]** Strefa składa się losowo z ręcznie zrobionych kawałków, żeby las się nie znudził.
+- **[P]** Miejsca „na później": cmentarz widać od pierwszego runu, a korzystasz z niego po odblokowaniu szkieletów.
+
+## 6. Silni przeciwnicy
+
+Stoją na drodze, żeby bez ulepszeń nie było za łatwo. **[P]** Są trudni, ale możliwi do pokonania bez ulepszeń:
+każdy ma słabość.
+
+| Przeciwnik [P] | Co robi | Jak go pokonać |
+|---|---|---|
+| Łowczy (las) | strzela z daleka, zastawia sidła | zapędzić w róg |
+| Paladyn (farmy) | rozwala po kilka zombiaków naraz | związać walką osobiście |
+| Inkwizytor (klasztor) | pali zwłoki | wskrzeszać szybciej, niż pali |
+
+**[P]** Pokonanego silnego przeciwnika można wskrzesić na resztę runu.
+
+## 7. Ulepszenia
+
+### W trakcie runu (znikają po nim)
+
+**[P]** Wybierasz 1 z 3, a wybór zmienia styl gry:
+
+- **Wybuchowe zombiaki:** padają z hukiem.
+- **Kości z odzysku:** trzy poległe szkielety składają się w kolosa.
+- **Zgubiona głowa:** zombiak walczy dalej, tylko nie wie gdzie.
+
+### W krypcie (na stałe, za dusze)
+
+- **Stare Kości:** wskrzeszanie szkieletów z cmentarzy.
+- **Atak i obrona nieumarłych:** proste ulepszenia, kilka poziomów i górny limit.
+- **Trumna Zbyszka:** weteran Zbyszek przechodzi do następnego runu. **[P]** Z czasem dostaje lepszy garnek na głowę.
+- **[P] Zwierzyniec:** wskrzeszanie zwierząt.
+- **[P] Krawiec:** zszywa kilka trupów w jednego wielkiego.
+- **[P] Topielec:** wyciąga umarłych z bagien i jezior.
+
+## 8. Menu główne i aktualizacje (od prototypu)
+
+Działają jak w NewHaven, są w grze od pierwszej wersji do pobrania.
+
+**Menu główne:** tytuł, przyciski, wyciszanie muzyki i dźwięków, w rogu numer wersji i aktualizacja. **[P]** Przyciski
+prototypu: Graj, Ustawienia, Wyjdź. „Kontynuuj" dojdzie z zapisem gry, „Krypta" razem z kryptą.
+
+**Aktualizacja:**
+1. Menu samo sprawdza, czy jest nowa wersja.
+2. Przycisk „Aktualizuj" pobiera małą paczkę z grą zamiast całej aplikacji i pokazuje postęp.
+3. Nowa wersja działa po ponownym uruchomieniu gry.
+4. Gdy paczka nie wystarczy (np. nowy Godot), gra prosi o pobranie całości. Brak internetu nie blokuje grania.
+
+**Technicznie:** przenosimy z NewHaven `src/core/updater.gd`, `tools/build.sh`, `tools/ci/` i workflow CI. Adresy, nazwa gry
+i identyfikator aplikacji Android muszą być własne, żeby obie gry działały obok siebie. Push na `main` uruchamia testy,
+a potem publikuje wydanie `nightly` (Android, Windows, Linux i paczki). Zmiany, których paczka nie przeniesie, wymagają
+podbicia `BASE_LEVEL`; pilnuje tego CI.
+
+## 9. Co bierzemy z innych gier autora
+
+- **NewHaven:** domy, drzewa, zwierzęta i ludziki. To kod budujący modele, nie pliki z Blendera. Ludziki są tam rysowane
+  hurtowo, co jest dobrą bazą dla hordy.
+- **Voxel RPG [P]:** szkielety z tarczą i łukiem, Kostny Kolos. Rysowane pojedynczo, dla hordy trzeba je przerobić.
+- **Blender [P]:** władca, bossowie i potwory.
+
+## 10. Plan
+
+### Prototyp
+
+| Etap | Co powstaje | Kiedy gotowe |
+|---|---|---|
+| **P0. Szkielet** | projekt, menu główne, aktualizacje, wersje na PC i Androida | gra na telefonie aktualizuje się z menu |
+| **P1. Test hordy** | plac z murem, tłum i kupa trupów, licznik płynności | wiemy, ilu nieumarłych uciągnie telefon autora |
+| **P2. Walka** | władca, ciosy, jeden czar, ludzie, wskrzeszanie świeżych trupów, rozkazy | pierwsze 20 zombiaków bawi |
+| **P3. Mały run** | las z kawałkiem farmy, alarm, około 6 ulepszeń, Łowczy, druga szansa | da się wygrać i przegrać |
+| **P4. Mała krypta** | dusze, Stare Kości, atak i obrona | po przegranej chce się kliknąć „jeszcze raz" |
+
+P0 jest pierwszy, bo dzięki niemu każdy następny etap trafia na telefon jednym przyciskiem.
+Po P4 decydujemy, czy gra bawi i co zmienić, zanim zaczniemy robić więcej treści.
+
+### Później
+
+Zbyszek i skróty, reszta stref i bossów, stolica, więcej władców **[P]**, pozostałe ulepszenia krypty, muzyka i szlif.
+
+## 11. Największe ryzyka
+
+1. **Telefon i wielka horda.** Celujemy w kilkuset nieumarłych, ale to zgadywanka do czasu P1.
+2. **Kupa trupów** może wyglądać sztucznie albo się zacinać. Sprawdzamy w P1.
+3. **Kula śniegowa:** duża armia wygrywa sama. Pilnują tego limit, alarm i silni przeciwnicy.
+4. **Za silny władca** i armia jest zbędna, za słaby i start jest nudny. Sprawdzamy w P2.
+5. **Za dużo treści.** Nowe strefy dopiero wtedy, gdy las bawi.

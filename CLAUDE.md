@@ -30,15 +30,20 @@
 - Krypta ma też proste ulepszenia: atak i obrona wskrzeszanych trupów.
 - Trupy potrafią ułożyć się w wielką kupę i wejść po sobie np. na mury (jak w World War Z).
 
-## Rozważamy (propozycje Claude, jeszcze nieustalone)
-
-- Limit wielkości armii.
-- Układ strefy losowany z ręcznie zrobionych kawałków.
-- Zapis w trakcie runu.
+- Limit wielkości armii, który rośnie w trakcie runu.
 - Władca wstaje raz na run; bez armii nie wstanie.
 - Ulepszenia ataku i obrony mają kilka poziomów i górny limit.
-- Kupa trupów: wyższy mur wymaga większej armii, ludzie mogą ją rozwalić (np. ogniem).
+- Menu główne i system aktualizacji jak w NewHaven są w grze od prototypu.
+
+## Dokumenty
+
+- **Projekt gry: `docs/GDD.md`** (z planem etapów). Znaczek [P] to propozycja Claude, której autor jeszcze nie zatwierdził.
+  Nową decyzję autora zapisz tam od razu.
+
+## Git
+
+- Autor dał **ogólną zgodę na scalanie do `main` bez pytania**.
 
 ## Stan
 
-Etap rozmowy o pomyśle. **Nie zaczynaj robić gry, dopóki autor nie da znać.**
+Projekt gry spisany, kodu jeszcze nie ma. **Nie zaczynaj robić gry, dopóki autor nie da znać.**
