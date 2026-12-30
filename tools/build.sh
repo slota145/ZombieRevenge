@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds every version of the game into build/ (locally on Linux and in CI):
-#   ZombieRevenge.apk, ZombieRevenge-windows.zip, ZombieRevenge-linux.zip  - full installs,
+#   OneCorpseArmy.apk, OneCorpseArmy-windows.zip, OneCorpseArmy-linux.zip  - full installs,
 #   game-android.pck, game-desktop.pck                       - the game alone, for updates inside the game,
 #   version.json                                             - build, commit, base level, pack sizes and SHA-256.
 # The build number (commit count) goes into build_info.json inside the game (Updater compares it).
@@ -81,14 +81,14 @@ export_one() {  # mode preset file
         exit 1
     fi
 }
-export_one release Android "$out/ZombieRevenge.apk"
+export_one release Android "$out/OneCorpseArmy.apk"
 export_one pack Android "$out/game-android.pck"
-export_one release Windows "$out/windows/ZombieRevenge.exe"
-export_one release Linux "$out/linux/ZombieRevenge.x86_64"
+export_one release Windows "$out/windows/OneCorpseArmy.exe"
+export_one release Linux "$out/linux/OneCorpseArmy.x86_64"
 export_one pack Linux "$out/game-desktop.pck"
 rm -f "$out/export.log"
-(cd "$out/windows" && zip -q -r "$out/ZombieRevenge-windows.zip" .)
-(cd "$out/linux" && zip -q -r "$out/ZombieRevenge-linux.zip" .)
+(cd "$out/windows" && zip -q -r "$out/OneCorpseArmy-windows.zip" .)
+(cd "$out/linux" && zip -q -r "$out/OneCorpseArmy-linux.zip" .)
 rm -rf "$out/windows" "$out/linux"
 
 pack_info() {

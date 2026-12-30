@@ -1,5 +1,5 @@
 extends SceneTree
-## Screenshots of the menu, its panels and the states of the update (to check the look without a phone).
+## Screenshots of the menu, its panels, the states of the update and the horde at the wall (to check the look without a phone).
 ## Needs a window: tools/screenshot.sh (Linux, also in the cloud).
 
 func _initialize() -> void:
@@ -21,10 +21,32 @@ func _run() -> void:
 	current_scene.open_settings()
 	await _frames(4)
 	_save(out, "settings")
-	current_scene.close_panel()
-	current_scene.open_play()
-	await _frames(4)
-	_save(out, "play")
+	change_scene_to_file("res://scenes/horde_test.tscn")
+	await _frames(5)
+	var game: Node = current_scene
+	for shot: Array in [["horde_palisade", 1, 0, 1, 9.0], ["horde_city", 3, 1, 1, 9.0], ["horde_capital", 7, 3, 2, 12.0], ["horde_near", 4, 2, 0, 8.0]]:
+		game.set_count(shot[1])
+		game.set_wall(shot[2])
+		game._view = shot[3]
+		game._look(1000.0)
+		await _frames(3)
+		if shot[0] == "horde_city":
+			_save(out, "horde_follows")
+		game.give_order()
+		# the time runs without drawing everything in between
+		for i: int in int(shot[4] * 60.0):
+			var thought: PackedInt32Array = game.horde.advance(1.0 / 60.0)
+			game._picture.update(thought)
+		if shot[0] == "horde_near":
+			game._lord.position = Vector3(3.5, 0, 4.5)
+			game._look(1000.0)
+		await _frames(3)
+		_save(out, shot[0])
+	game.start_measure()
+	while game.measure:  # made-up frame rates, only to see the table
+		game._measure_step(1.0 / (60.0 - game.measure.number * 5.0), 1.0)
+	await _frames(3)
+	_save(out, "horde_results")
 	quit()
 
 

@@ -1,6 +1,6 @@
-# ZombieRevenge: projekt gry
+# One Corpse Army: projekt gry
 
-> Tytuł roboczy (istnieje już gra Segi o tej nazwie, przed wydaniem wybierzemy inny).
+> Tytuł: **One Corpse Army**, nie tłumaczymy go. Nazwa robocza, która została w adresie repozytorium: ZombieRevenge.
 > **[P]** = propozycja Claude, autor jeszcze jej nie zatwierdził. Bez znaczka = ustalone z autorem.
 > Liczby są punktem startu, poprawimy je po graniu.
 
@@ -55,7 +55,9 @@ Trupy układają się w wielką kupę i wchodzą po sobie na mury, jak w World W
 - **[P]** Wskazujesz mur, horda biegnie i układa się w rampę, a reszta i władca wchodzą po niej.
 - **[P]** Wyższy mur wymaga większej hordy: palisada kilkunastu trupów, stolica prawdziwych tłumów.
 - **[P]** Obrońcy rozwalają kupę ogniem i wrzątkiem. Opłaca się najpierw ich uciszyć.
-- **[P]** Bez prawdziwej fizyki setek ciał: gra wyznacza kształt kupy i wolne miejsca, a trupy się na nie wspinają.
+- **Jak działa (P1):** bez fizyki. Kto nie może wejść wyżej, kładzie się i staje się schodkiem dla następnych, więc rampa
+  rośnie sama. Pierwszy zombiak wchodzi, gdy w kupie leży około: palisada 2 m: 13, mur miasta 3 m: 49, mur zamku 4,5 m: 124,
+  mur stolicy 6 m: 187.
 
 ## 5. Świat
 
@@ -141,7 +143,7 @@ podbicia `BASE_LEVEL`; pilnuje tego CI.
 | Etap | Co powstaje | Kiedy gotowe |
 |---|---|---|
 | **P0. Szkielet** ✅ | projekt, menu główne, aktualizacje, wersje na PC i Androida | gra na telefonie aktualizuje się z menu |
-| **P1. Test hordy** | plac z murem, tłum i kupa trupów, licznik płynności | wiemy, ilu nieumarłych uciągnie telefon autora |
+| **P1. Test hordy** (gra gotowa, czekamy na pomiar) | plac z murem, tłum i kupa trupów, licznik płynności | wiemy, ilu nieumarłych uciągnie telefon autora |
 | **P2. Walka** | władca, ciosy, jeden czar, ludzie, wskrzeszanie świeżych trupów, rozkazy | pierwsze 20 zombiaków bawi |
 | **P3. Mały run** | las z kawałkiem farmy, alarm, około 6 ulepszeń, Łowczy, druga szansa | da się wygrać i przegrać |
 | **P4. Mała krypta** | dusze, Stare Kości, atak i obrona | po przegranej chce się kliknąć „jeszcze raz" |

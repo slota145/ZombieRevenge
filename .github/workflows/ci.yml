@@ -66,9 +66,9 @@ jobs:
           name: zombierevenge-build-${{ github.run_number }}
           retention-days: 14
           path: |
-            build/ZombieRevenge.apk
-            build/ZombieRevenge-windows.zip
-            build/ZombieRevenge-linux.zip
+            build/OneCorpseArmy.apk
+            build/OneCorpseArmy-windows.zip
+            build/OneCorpseArmy-linux.zip
             build/game-*.pck
             build/version.json
       - name: Check the base level (updates without a full download)

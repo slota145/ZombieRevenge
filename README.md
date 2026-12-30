@@ -1,14 +1,14 @@
-# ZombieRevenge
+# One Corpse Army
 
 Voxelowy roguelike o władcy nieumarłych, który zaczyna od jednego trupa, a kończy z hordą pod murami stolicy
-(Godot 4.7.2, PC i Android). Tytuł roboczy.
+(Godot 4.7.2, PC i Android). Repozytorium nosi starą, roboczą nazwę.
 
 - Projekt gry i plan: [docs/GDD.md](docs/GDD.md)
 
 ## Pobieranie i aktualizacje
 
 Najnowsza wersja testowa leży w wydaniu [`nightly`](https://github.com/slota145/ZombieRevenge/releases/tag/nightly):
-`ZombieRevenge.apk` na Androida, Windows i Linux jako `.zip`. CI publikuje je po każdym pushu na `main`.
+`OneCorpseArmy.apk` na Androida, Windows i Linux jako `.zip`. CI publikuje je po każdym pushu na `main`.
 
 Zainstalowana gra aktualizuje się z menu przyciskiem „Aktualizuj": pobiera małą paczkę z grą zamiast całej aplikacji.
 Nowa wersja działa po ponownym uruchomieniu. Paczka nie przenosi zmian w `project.godot`, `export_presets.cfg`,

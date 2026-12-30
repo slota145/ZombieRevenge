@@ -1,4 +1,4 @@
-# ZombieRevenge: notatki dla Claude Code
+# One Corpse Army: notatki dla Claude Code
 
 ## Jak rozmawiamy (życzenie autora, dotyczy każdej sesji)
 
@@ -7,6 +7,8 @@
 
 ## Ustalone z autorem
 
+- **Tytuł gry: One Corpse Army.** Nie tłumaczymy go na polski. Repo i identyfikator aplikacji Android zostają przy starej
+  nazwie roboczej (ZombieRevenge), żeby działały aktualizacje i instalacja na starą wersję.
 - Pomysł: gracz jest władcą nieumarłych w klimacie Nocnego Króla. Zaczyna od bardzo małej skali, wskrzesza
   coraz więcej nieumarłych i stopniowo powiększa armię, aż da radę pokonać stolicę ludzi.
 - Zróżnicowany świat.
@@ -54,6 +56,10 @@
   w `src/core/updater.gd` i pełnego pobrania gry. Dlatego ustawienia robimy w miarę możliwości w kodzie (np. szyny dźwięku).
 - Repo jest publiczne: bez danych prywatnych i materiałów z cudzych gier.
 
+- Horda: `src/horde/horde.gd` to sama logika (tablice zamiast węzłów, każdy zombiak myśli co 0,13 s), `horde_view.gd`
+  i `horde.gdshader` rysują całość naraz i animują na karcie graficznej. Nie dodawaj węzła na zombiaka.
+
 ## Stan
 
-P0 (menu główne, aktualizacje, wersje na PC i Androida) zrobione. Następny etap: P1, test hordy. Zacznij go, gdy autor da znać.
+P0 zrobione. P1 (test hordy pod przyciskiem „Graj”) jest w grze; czekamy na wynik „Zmierz” z telefonu autora, od niego zależy
+wielkość hordy. Potem P2, walka. Zacznij go, gdy autor da znać.

@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="ZombieRevenge"
-config/version="0.1.0"
+config/name="One Corpse Army"
+config/version="0.2.0"
 run/main_scene="res://scenes/main_menu.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "Mobile")

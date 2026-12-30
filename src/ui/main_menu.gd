@@ -6,9 +6,8 @@ extends Control
 
 const MUSIC := preload("res://assets/sounds/menu_music.ogg")
 const CLICK := preload("res://assets/sounds/click.ogg")
-const GROAN := preload("res://assets/sounds/groan.ogg")
 
-## The panel over the menu (settings, play), or null.
+## The panel over the menu (settings), or null.
 var panel: MenuPanel
 var play := UiStyle.button("Graj", 30, Vector2(0, 68))
 var settings := UiStyle.button("Ustawienia", 26)
@@ -24,7 +23,6 @@ var _corner := PanelContainer.new()
 var _shade := ColorRect.new()
 var _music := AudioStreamPlayer.new()
 var _click := AudioStreamPlayer.new()
-var _groan := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
@@ -67,7 +65,7 @@ func _build() -> void:
 
 	_column.add_theme_constant_override("separation", 12)
 	_front.add_child(_column)
-	var title := UiStyle.label("ZombieRevenge", 74)
+	var title := UiStyle.label("One Corpse Army", 74)
 	title.add_theme_font_override("font", UiStyle.TITLE_FONT)
 	title.add_theme_color_override("font_shadow_color", Color("#0f3b2b"))
 	title.add_theme_constant_override("shadow_offset_x", 0)
@@ -109,10 +107,8 @@ func _sounds() -> void:
 	_music.stream = tune
 	_music.bus = SoundSettings.MUSIC
 	_click.stream = CLICK
-	_groan.stream = GROAN
-	for p: AudioStreamPlayer in [_click, _groan]:
-		p.bus = SoundSettings.EFFECTS
-	for p: AudioStreamPlayer in [_music, _click, _groan]:
+	_click.bus = SoundSettings.EFFECTS
+	for p: AudioStreamPlayer in [_music, _click]:
 		add_child(p)
 	_music.play()
 	for b: Button in [settings, update_button, sound_buttons[SoundSettings.MUSIC], sound_buttons[SoundSettings.ALL]]:
@@ -165,13 +161,9 @@ func open_settings() -> void:
 	_cover(SettingsPanel.new())
 
 
-## There is no game yet: say so honestly.
+## For now the game is the test of the horde (stage P1).
 func open_play() -> void:
-	var p := MenuPanel.new("Horda jeszcze śpi")
-	p.add_text("Na razie obudziły się tylko menu i aktualizacje. Następny etap to pierwszy tłum zombiaków i kupa trupów pod murem.")
-	p.add_text("Gdy będzie gotowy, pojawi się tu przycisk „Aktualizuj”.", 20, UiStyle.FADED)
-	_cover(p)
-	_groan.play()
+	get_tree().change_scene_to_file("res://scenes/horde_test.tscn")
 
 
 func close_panel() -> void:
