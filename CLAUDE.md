@@ -15,11 +15,22 @@
 - Gracz steruje władcą osobiście, armia idzie za nim.
 - Platformy: PC i telefon.
 - Klimat: mroczny świat z głupkowatymi zombiakami.
+- Roguelike: runy, a pomiędzy nimi ulepszenia w krypcie.
+- Władca dowodzi, czaruje i walczy wręcz.
+- Run zaczyna się bez armii: pierwszych rekrutów gracz musi położyć własnoręcznie.
+- Na początku można wskrzeszać tylko świeże trupy. Krypta daje też nowe możliwości, np. wskrzeszanie
+  starych zmarłych (szkielety z cmentarza).
+- Świat do zwiedzania podzielony na różne strefy o rosnącej trudności, na końcu stolica. Przykład autora:
+  las, farmy, miasta, zamki, stolica (konkretne strefy do wymyślenia).
+- Zbyszek: weteran, który przechodzi do następnego runu; odblokowuje go ulepszenie krypty.
 
-## Rozważamy (jeszcze nieustalone)
+## Rozważamy (propozycje Claude, jeszcze nieustalone)
 
-- Roguelike z ulepszeniami pomiędzy runami (pomysł autora).
-- Limit wielkości armii (propozycja Claude).
+- Limit wielkości armii.
+- Układ strefy losowany z ręcznie zrobionych kawałków.
+- Poziom alarmu ludzi, który rośnie z czasem i hałasem.
+- Skróty: droga do dalszej strefy odblokowana na stałe po pokonaniu bossa.
+- Zapis w trakcie runu.
 
 ## Stan
 
