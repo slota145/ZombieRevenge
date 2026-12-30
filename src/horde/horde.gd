@@ -7,15 +7,24 @@ extends Crowd
 ## So the pile grows into a ramp by itself, and a higher wall needs many more bodies.
 
 enum State { FOLLOW, STORM, PILED, OVER, CHARGE, RISING, DEAD, GONE }
-## What they were in life; ZBYSZEK wears his pot, a SKELETON comes from an old grave: quick and fragile.
-enum Kind { PEASANT, GUARD, ZBYSZEK, SKELETON }
+## What they were in life; ZBYSZEK wears his pot, a SKELETON comes from an old grave: quick and fragile. An ARCHER was a hunter.
+## The numbers of the living with the same trade are the same (People.Kind).
+enum Kind { PEASANT, GUARD, ZBYSZEK, SKELETON, ARCHER }
 
 ## Half of the width of the place where they go over the wall.
 const BREACH := 0.9
-const HEALTH: Array[float] = [40.0, 75.0, 60.0, 32.0]
-const DAMAGE: Array[float] = [9.0, 14.0, 12.0, 11.0]
+const HEALTH: Array[float] = [40.0, 75.0, 60.0, 32.0, 45.0]
+const DAMAGE: Array[float] = [9.0, 14.0, 12.0, 11.0, 9.0]
 const REACH := 1.15
 const STRIKE_EVERY := 1.1
+## What they remember of their weapons: spears reach over a friend, tools hit harder, the pan of Zbyszek stuns, bows shoot.
+const SPEAR_REACH := 2.3
+const TOOL_REACH := 1.4
+const TOOL_HITS := 1.35
+const PAN_STUNS := 3
+const BOW_REACH := 10.0
+const BOW_EVERY := 1.5
+const BOW_DAMAGE := 13.0
 ## Those who follow attack only who comes this close, and only this close to the leader.
 const NOTICE := 4.5
 const LEASH := 7.5
@@ -47,6 +56,9 @@ var tough := 1.0
 # upgrades of the crypt
 var bite := 1.0
 var hard := 1.0
+## 1 = guards have their spears (and Zbyszek a pan), 2 = peasants pitchforks and sickles, 3 = hunters their bows.
+var memory := 0
+var arrows: Arrows
 ## How much better than at first Zbyszek is by now.
 var veteran := 1.0
 ## 0 = they do not explode, or do not go on without a head.
@@ -292,8 +304,65 @@ func _hurry(i: int, to: Vector2) -> float:
 	return lerpf(_speed[i], maxf(_speed[i], HURRY), clampf((to.distance_to(Vector2(x[i], z[i])) - 1.0) / 3.0, 0.0, 1.0))
 
 
+func has_weapon(i: int) -> bool:
+	match kind[i]:
+		Kind.GUARD, Kind.ZBYSZEK:
+			return memory >= 1
+		Kind.PEASANT:
+			return memory >= 2
+		Kind.ARCHER:
+			return memory >= 3
+	return false
+
+
+func _reach(i: int) -> float:
+	if not has_weapon(i) or kind[i] == Kind.ARCHER:
+		return REACH
+	return SPEAR_REACH if kind[i] == Kind.GUARD else TOOL_REACH
+
+
+## Stands and shoots, if he has a bow and sees somebody. Who follows does it only near his place, so nobody stays behind.
+func _shoot(i: int, in_pack: bool) -> bool:
+	if kind[i] != Kind.ARCHER or memory < 3 or headless[i]:
+		return false
+	var here := Vector2(x[i], z[i])
+	var who := target[i]
+	if act[i] == Act.AIM:
+		gait[i] *= 0.4
+		if who < 0 or not foes.alive[who]:
+			act[i] = Act.NONE
+			return false
+		var at := Vector2(foes.x[who], foes.z[who])
+		yaw[i] = atan2(at.x - here.x, at.y - here.y)
+		if progress[i] >= 0.7:
+			act[i] = Act.NONE
+			_cool[i] = BOW_EVERY / haste
+			arrows.shoot(here, at, BOW_DAMAGE * bite, 0.0)
+			events.append([&"bow", Vector3(x[i], y[i] + 1.2, z[i])])
+		return true
+	if not in_pack and here.distance_to(_place_in_crowd(i)) > 2.5:
+		return false
+	if who < 0 or not foes.alive[who] or (_turn + i) % 4 == 0:
+		who = foes.nearest(here.x, here.y, BOW_REACH)
+	if who < 0:
+		return false
+	var to := Vector2(foes.x[who], foes.z[who])
+	var far := here.distance_to(to)
+	if far > BOW_REACH or far < REACH or not arena.clear(here, to):
+		return false
+	target[i] = who
+	yaw[i] = atan2(to.x - here.x, to.y - here.y)
+	gait[i] *= 0.4
+	if _cool[i] <= 0.0:
+		act[i] = Act.AIM
+		progress[i] = 0.0
+	return true
+
+
 ## Goes for one of the living. Returns false when there is nobody for this body.
 func _attack(i: int, in_pack: bool) -> bool:
+	if _shoot(i, in_pack):
+		return true
 	var who := target[i]
 	if who >= 0 and not foes.alive[who]:
 		who = NOBODY
@@ -311,21 +380,31 @@ func _attack(i: int, in_pack: bool) -> bool:
 		return false
 	var tx := foes.x[who]
 	var tz := foes.z[who]
-	if Vector2(tx - x[i], tz - z[i]).length() < REACH:
+	var reach := _reach(i)
+	if Vector2(tx - x[i], tz - z[i]).length() < reach:
 		_fight(i, tx, tz, STRIKE_EVERY / haste)
 		gait[i] *= 0.5
 	else:
 		# on a long way, who has run ahead waits a little for the others
 		var ahead := in_pack and Vector2(tx - x[i], tz - z[i]).length() > 7.0 and Vector2(tx, tz).distance_to(Vector2(x[i], z[i])) < _pack.distance_to(Vector2(tx, tz)) - _behind()
 		var behind := in_pack and _pack.distance_to(Vector2(x[i], z[i])) > _behind()
-		_walk(i, tx, tz, 0.8, _speed[i] * 0.6 if ahead else (_hurry(i, _pack) if behind else _speed[i]))
+		_walk(i, tx, tz, reach * 0.7, _speed[i] * 0.6 if ahead else (_hurry(i, _pack) if behind else _speed[i]))
 	return true
 
 
 func _land(i: int) -> void:
 	var who := target[i]
-	if foes and who >= 0 and foes.alive[who] and Vector2(foes.x[who] - x[i], foes.z[who] - z[i]).length() < REACH + 0.6:
-		foes.hurt(who, DAMAGE[kind[i]] * bite * (veteran if kind[i] == Kind.ZBYSZEK else 1.0), x[i], z[i], 0.5, 0)
+	if foes and who >= 0 and foes.alive[who] and Vector2(foes.x[who] - x[i], foes.z[who] - z[i]).length() < _reach(i) + 0.6:
+		var damage := DAMAGE[kind[i]] * bite
+		var stun := 0
+		if kind[i] == Kind.ZBYSZEK:
+			damage *= veteran
+		if has_weapon(i) and kind[i] in [Kind.PEASANT, Kind.ZBYSZEK]:
+			damage *= TOOL_HITS
+			if kind[i] == Kind.ZBYSZEK:
+				stun = PAN_STUNS
+				events.append([&"bonk", Vector3(foes.x[who], 1.7, foes.z[who])])
+		foes.hurt(who, damage, x[i], z[i], 0.5, stun)
 
 
 func _die(i: int) -> void:

@@ -315,6 +315,16 @@ func _thing(b: MeshBuilder, what: StringName, at: Vector3, half: float, high: fl
 			b.box(at + Vector3(-half, 0, -0.75 + k * 0.5), at + Vector3(half, 0.4, -0.3 + k * 0.5), Color("#6b4d33").darkened(_rng.randf() * 0.2))
 		for k: int in 2:
 			b.box(at + Vector3(-half, 0.4, -0.5 + k * 0.5), at + Vector3(half, 0.78, -0.05 + k * 0.5), Color("#7a5a3c").darkened(_rng.randf() * 0.2))
+	elif what == &"stand":  # where hunters wait for deer
+		for x: float in [-half, half - 0.16]:
+			for z: float in [-half, half - 0.16]:
+				b.box(at + Vector3(x, 0, z), at + Vector3(x + 0.16, high, z + 0.16), Color("#5a412c"))
+		b.box(at + Vector3(-half - 0.1, high * 0.55, -half - 0.1), at + Vector3(half + 0.1, high * 0.6, half + 0.1), Color("#7a5a3c"))
+		for z: float in [-half, half - 0.08]:
+			b.box(at + Vector3(-half, high * 0.6, z), at + Vector3(half, high * 0.78, z + 0.08), Color("#6b4d33"))
+		b.box(at + Vector3(-half - 0.25, high, -half - 0.25), at + Vector3(half + 0.25, high + 0.18, half + 0.25), Color("#37543f"))
+		for k: int in 5:
+			b.box(at + Vector3(-0.3, 0.3 + k * high * 0.11, half), at + Vector3(0.3, 0.38 + k * high * 0.11, half + 0.1), Color("#7a5a3c"))
 	elif what == &"tent":
 		for k: int in 6:
 			var w := half * (1.0 - k / 6.0)

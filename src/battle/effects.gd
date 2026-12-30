@@ -14,6 +14,8 @@ var _snow := CPUParticles3D.new()
 var _aim := MeshInstance3D.new()
 var _arrows: Array[Node3D] = []
 var _traps: Array[Node3D] = []
+## Arrows of the hunters: of the living (red) and of the undead (green).
+var _flights: Array[MultiMeshInstance3D] = []
 ## Where a heavy blow will land.
 var _spot := MeshInstance3D.new()
 var _spot_edge := MeshInstance3D.new()
@@ -70,6 +72,23 @@ func _ready() -> void:
 	for i: int in 9:
 		_arrows.append(MenuFigures.part(self, Vector3.ZERO, [[Vector3.ZERO, Vector3(0.07, 0.07, 1.1), Color("#8a6236")], [Vector3(0, 0, 0.6), Vector3(0.16, 0.1, 0.22), Color("#dfe5ea")],
 			[Vector3(0, 0, -0.5), Vector3(0.22, 0.05, 0.22), Color("#c94b3b")]], solid))
+	for feathers: Color in [Color("#ff5340"), SOUL]:
+		var b := MeshBuilder.new()
+		b.box(Vector3(-0.035, -0.035, -0.5), Vector3(0.035, 0.035, 0.45), Color("#8a6236"))
+		b.box(Vector3(-0.07, -0.05, 0.45), Vector3(0.07, 0.05, 0.65), Color("#dfe5ea"))
+		b.box(Vector3(-0.12, -0.04, -0.62), Vector3(0.12, 0.04, -0.3), feathers)
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = MenuFigures.mesh_of(b)
+		many.instance_count = 160
+		many.visible_instance_count = 0
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = many
+		node.material_override = solid
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.custom_aabb = AABB(Vector3(-100, 0, -120), Vector3(200, 4, 240))
+		add_child(node)
+		_flights.append(node)
 	for i: int in Huntsman.TRAPS + 6:
 		var trap := Node3D.new()
 		add_child(trap)
@@ -180,6 +199,18 @@ func show_boss(boss: Boss) -> void:
 	else:
 		for node: Node3D in _arrows + _traps:
 			node.visible = false
+
+
+func show_arrows(a: Arrows) -> void:
+	var shown: Array[int] = [0, 0]
+	for i: int in a.count:
+		var side := 1 if a.for_lord[i] == 0.0 else 0
+		var many := _flights[side].multimesh
+		if shown[side] < many.instance_count:
+			many.set_instance_transform(shown[side], Transform3D(Basis(Vector3.UP, atan2(a.way_x[i], a.way_z[i])), Vector3(a.x[i], 1.2, a.z[i])))
+			shown[side] += 1
+	for side: int in 2:
+		_flights[side].multimesh.visible_instance_count = shown[side]
 
 
 ## Arrows, traps, and the line on the ground where the Huntsman aims.

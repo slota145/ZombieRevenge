@@ -4,11 +4,13 @@ extends MultiMeshInstance3D
 
 enum Bone { BODY, HEAD, ARM_L, ARM_R, LEG_L, LEG_R }
 ## From BONE on: the colours of FIXED. HOOD and BOW are for the Huntsman, PLATE and GOLD for the Paladin, POT is for Zbyszek, RIBS for skeletons, HELMET to STEEL for guards, STRAW for some peasants.
-enum Tint { SKIN = 0, SKIN_DARK = 1, SHIRT = 2, SHIRT_DARK = 3, TROUSERS = 4, BONE = 9, DARK, EYE, SHOE, HAIR, POT, HELMET, TABARD, WOOD, STEEL, STRAW, HOOD, BOW, RIBS, PLATE, GOLD }
+## CAP (and BOW) for hunters. The undead have WOOD and STEEL (a spear), FORK and PRONGS or SICKLE, PAN and BOW only when they remember them.
+enum Tint { SKIN = 0, SKIN_DARK = 1, SHIRT = 2, SHIRT_DARK = 3, TROUSERS = 4, BONE = 9, DARK, EYE, SHOE, HAIR, POT, HELMET, TABARD, WOOD, STEEL, STRAW, HOOD, BOW, RIBS, PLATE, GOLD, CAP, FORK, PRONGS, SICKLE, PAN }
 
 const SHADER := preload("res://assets/shaders/crowd.gdshader")
 const FIXED: Array[Color] = [MenuFigures.BONE, Color("#21171b"), Color("#f1eed6"), Color("#3a2a20"), Color("#3b2c22"), Color("#6b747d"),
-	Color("#8d959e"), Color("#9c3434"), Color("#7a5a3a"), Color("#c3c9cf"), Color("#d8b45c"), Color("#3f6b3a"), Color("#8a6236"), Color("#d9d2b8"), Color("#b9c2cc"), Color("#e0b045")]
+	Color("#8d959e"), Color("#9c3434"), Color("#7a5a3a"), Color("#c3c9cf"), Color("#d8b45c"), Color("#3f6b3a"), Color("#8a6236"), Color("#d9d2b8"), Color("#b9c2cc"), Color("#e0b045"),
+	Color("#57803f"), Color("#7a5a3a"), Color("#c3c9cf"), Color("#d5dbe0"), Color("#4b5058")]
 const LIVING_SKINS: Array[Color] = [Color("#e8b995"), Color("#d9a27c"), Color("#f0c8a6"), Color("#b98460")]
 
 static var _meshes: Dictionary[bool, ArrayMesh] = {}
@@ -44,6 +46,7 @@ func show_crowd(what: Crowd, room := 0) -> void:
 	m.instance_count = maxi(room, crowd.count)
 	m.visible_instance_count = crowd.count
 	multimesh = m
+	_material.set_shader_parameter("memory", 0 if living else (what as Horde).memory)
 	for i: int in crowd.count:
 		_write(i)
 	crowd.fresh.clear()
@@ -99,6 +102,11 @@ static func body(of_the_living := false) -> ArrayMesh:
 		[Bone.LEG_R, Tint.TROUSERS, Vector3(0.12, 0.42, 0), Vector3(0.18, 0.6, 0.2)],
 		[Bone.LEG_R, Tint.SHOE, Vector3(0.12, 0.07, 0.04), Vector3(0.17, 0.14, 0.28)],
 	]
+	parts.append_array([
+		[Bone.HEAD, Tint.CAP, Vector3(0, 1.72, 0), Vector3(0.44, 0.14, 0.44)],
+		[Bone.HEAD, Tint.CAP, Vector3(0, 1.66, 0.12), Vector3(0.5, 0.05, 0.62)],
+		[Bone.HEAD, Tint.TABARD, Vector3(0.2, 1.88, -0.08), Vector3(0.05, 0.32, 0.1)],
+	])
 	if of_the_living:
 		parts.append_array([
 			[Bone.HEAD, Tint.EYE, Vector3(-0.09, 1.5, 0.22), Vector3(0.09, 0.1, 0.03)],
@@ -165,6 +173,22 @@ static func body(of_the_living := false) -> ArrayMesh:
 			[Bone.ARM_L, Tint.SKIN, Vector3(-0.3, 1.14, 0.41), Vector3(0.11, 0.11, 0.34)],
 			[Bone.ARM_R, Tint.SHIRT_DARK, Vector3(0.3, 1.15, 0.1), Vector3(0.14, 0.16, 0.3)],
 			[Bone.ARM_R, Tint.SKIN, Vector3(0.3, 1.14, 0.41), Vector3(0.11, 0.11, 0.34)],
+			[Bone.ARM_R, Tint.WOOD, Vector3(0.3, 1.14, 0.85), Vector3(0.06, 0.06, 1.8)],
+			[Bone.ARM_R, Tint.STEEL, Vector3(0.3, 1.14, 1.86), Vector3(0.11, 0.05, 0.3)],
+			[Bone.ARM_R, Tint.FORK, Vector3(0.3, 1.14, 0.65), Vector3(0.06, 0.06, 1.2)],
+			[Bone.ARM_R, Tint.PRONGS, Vector3(0.3, 1.14, 1.25), Vector3(0.36, 0.05, 0.06)],
+			[Bone.ARM_R, Tint.PRONGS, Vector3(0.14, 1.14, 1.42), Vector3(0.05, 0.05, 0.32)],
+			[Bone.ARM_R, Tint.PRONGS, Vector3(0.3, 1.14, 1.42), Vector3(0.05, 0.05, 0.32)],
+			[Bone.ARM_R, Tint.PRONGS, Vector3(0.46, 1.14, 1.42), Vector3(0.05, 0.05, 0.32)],
+			[Bone.ARM_R, Tint.SICKLE, Vector3(0.3, 1.32, 0.56), Vector3(0.05, 0.42, 0.07)],
+			[Bone.ARM_R, Tint.SICKLE, Vector3(0.3, 1.52, 0.7), Vector3(0.05, 0.08, 0.3)],
+			[Bone.ARM_R, Tint.SICKLE, Vector3(0.3, 1.44, 0.86), Vector3(0.05, 0.2, 0.07)],
+			[Bone.ARM_R, Tint.PAN, Vector3(0.3, 1.16, 0.75), Vector3(0.07, 0.06, 0.4)],
+			[Bone.ARM_R, Tint.PAN, Vector3(0.3, 1.16, 1.14), Vector3(0.5, 0.09, 0.42)],
+			[Bone.ARM_R, Tint.PAN, Vector3(0.3, 1.16, 1.14), Vector3(0.38, 0.09, 0.54)],
+			[Bone.ARM_L, Tint.BOW, Vector3(-0.3, 1.14, 0.62), Vector3(0.07, 0.7, 0.08)],
+			[Bone.ARM_L, Tint.BOW, Vector3(-0.3, 1.58, 0.54), Vector3(0.06, 0.3, 0.07)],
+			[Bone.ARM_L, Tint.BOW, Vector3(-0.3, 0.7, 0.54), Vector3(0.06, 0.3, 0.07)],
 		])
 	var b := MeshBuilder.new()
 	var uv := PackedVector2Array()

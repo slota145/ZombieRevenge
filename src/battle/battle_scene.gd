@@ -13,6 +13,7 @@ const SOUNDS: Dictionary[StringName, AudioStream] = {
 	&"paladin": preload("res://assets/sounds/alarm.ogg"), &"duel": preload("res://assets/sounds/lord_hurt.ogg"), &"prayer": preload("res://assets/sounds/whistle.ogg"), &"stuck": preload("res://assets/sounds/trap.ogg"),
 	&"bell": preload("res://assets/sounds/bell.ogg"), &"clang": preload("res://assets/sounds/clang.ogg"), &"broken": preload("res://assets/sounds/bell.ogg"), &"slam": preload("res://assets/sounds/slam.ogg"),
 	&"gate": preload("res://assets/sounds/raise.ogg"), &"zbyszek": preload("res://assets/sounds/groan.ogg"),
+	&"bow": preload("res://assets/sounds/bow.ogg"), &"bonk": preload("res://assets/sounds/bonk.ogg"), &"hunter": preload("res://assets/sounds/gasp.ogg"),
 	&"grave": preload("res://assets/sounds/skeleton.ogg"),
 	&"second": preload("res://assets/sounds/bones.ogg"), &"risen": preload("res://assets/sounds/raise.ogg"),
 }
@@ -64,6 +65,7 @@ var _news := 0.0
 var _banked := 0
 var _save_in := SAVE_EVERY
 var _finished := false
+var _met_hunter := false
 var _health_before := LordState.HEALTH
 var _end_in := 1.6
 var _time := 0.0
@@ -395,6 +397,7 @@ func _show_lord(delta: float) -> void:
 	var down := l.health <= 0.0 and (battle.rising <= 0.0 or battle.rising > 0.6)
 	_lord.show_fall(clampf(_lord.fallen + delta * (1.3 if down else -2.0), 0.0, 1.0))
 	_effects.show_boss(battle.boss)
+	_effects.show_arrows(battle.arrows)
 	_effects.show_frost(battle.horde, battle.people.frost)
 	_alarm.value = battle.alarm
 	_boss.visible = battle.boss.awake and battle.boss.alive()
@@ -506,6 +509,12 @@ func _show_events() -> void:
 			&"zbyszek":
 				_tell("Zbyszek padł! Wróci do trumny i będzie się dąsał.")
 				_news = 5.0
+			&"bonk":
+				_effects.bits(at, Color("#ffe9a8"), 5, 3.0)
+			&"hunter":
+				if not _met_hunter:
+					_met_hunter = true
+					_tell("Myśliwy! Trzyma się z daleka i strzela. Podbiegnij do niego albo wyślij hordę.")
 			&"patrol":
 				_tell("Alarm rośnie: idzie po Ciebie patrol!")
 			&"chest":

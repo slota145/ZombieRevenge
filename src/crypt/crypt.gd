@@ -2,21 +2,23 @@ class_name Crypt
 extends RefCounted
 ## What stays between the runs: souls and what was bought for them. Kept on the device.
 
-enum Id { OLD_BONES, ATTACK, DEFENCE, ZBYSZEK }
+enum Id { OLD_BONES, ATTACK, DEFENCE, ZBYSZEK, MEMORY }
 
 const TEXTS: Dictionary[Id, Array] = {
 	Id.OLD_BONES: ["Stare Kości", "WSTAŃ! działa też na groby: wychodzą z nich szybkie szkielety. Musisz mieć już kogoś, kto odkopie resztę."],
 	Id.ATTACK: ["Ostre zęby", "Każdy z hordy gryzie mocniej, w każdym runie."],
 	Id.DEFENCE: ["Twarde czaszki", "Każdy z hordy wytrzyma więcej, w każdym runie."],
 	Id.ZBYSZEK: ["Trumna Zbyszka", "Zbyszek rusza z Tobą od początku runu. Jeśli go przeżyje, awansuje. Jeśli padnie, wróci do trumny się dąsać."],
+	Id.MEMORY: ["Pamięć mięśni", "Umarli walczą tym, czym za życia. Zbyszek ma patelnię."],
 }
 ## One price for every level; there is nothing above the last one.
-const PRICES: Dictionary[Id, Array] = {Id.OLD_BONES: [50], Id.ATTACK: [15, 30, 50, 80, 120], Id.DEFENCE: [15, 30, 50, 80, 120], Id.ZBYSZEK: [40]}
+const PRICES: Dictionary[Id, Array] = {Id.OLD_BONES: [50], Id.ATTACK: [15, 30, 50, 80, 120], Id.DEFENCE: [15, 30, 50, 80, 120], Id.ZBYSZEK: [40], Id.MEMORY: [60, 90, 120]}
 const ATTACK: Array[float] = [1.0, 1.08, 1.16, 1.24, 1.32, 1.4]
 const DEFENCE: Array[float] = [1.0, 1.08, 1.16, 1.24, 1.32, 1.4]
 
 ## What Zbyszek is called after every run he lived through, and how much better he gets each time.
 const RANKS: Array[String] = ["Świeżak", "Starszy świeżak", "Kapral Garnek", "Sierżant Garnek", "Chorąży Garnek", "Kapitan Garnek", "Major Garnek", "Generał Garnek"]
+const WEAPONS: Array[String] = ["", "Włócznie", "Widły i sierpy", "Łuki"]
 const RANK_GIVES := 0.12
 ## The living that have to fall in a run before it counts for him.
 const RANK_NEEDS := 20
@@ -157,6 +159,8 @@ static func numbers(id: Id, at: int) -> String:
 			return "Siła hordy +%d%%" % roundi((ATTACK[at] - 1.0) * 100.0)
 		Id.DEFENCE:
 			return "Zdrowie hordy +%d%%" % roundi((DEFENCE[at] - 1.0) * 100.0)
+		Id.MEMORY:
+			return WEAPONS[at]
 		Id.ZBYSZEK:
 			return "%s, siła i zdrowie +%d%%" % [RANKS[rank], roundi(RANK_GIVES * rank * 100.0)]
 	return "Szkielety z grobów"

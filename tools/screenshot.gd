@@ -14,7 +14,7 @@ func _run() -> void:
 	Crypt.prepare()
 	for rich: bool in [false, true]:
 		Crypt.souls = 64 if rich else 9
-		Crypt.levels = {Crypt.Id.OLD_BONES: int(rich), Crypt.Id.ATTACK: 2 * int(rich), Crypt.Id.DEFENCE: 5 * int(rich), Crypt.Id.ZBYSZEK: int(rich)} as Dictionary[Crypt.Id, int]
+		Crypt.levels = {Crypt.Id.OLD_BONES: int(rich), Crypt.Id.ATTACK: 2 * int(rich), Crypt.Id.DEFENCE: 5 * int(rich), Crypt.Id.ZBYSZEK: int(rich), Crypt.Id.MEMORY: 3 * int(rich)} as Dictionary[Crypt.Id, int]
 		Crypt.beaten = int(rich)
 		Crypt.rank = 3 * int(rich)
 		change_scene_to_file("res://scenes/crypt.tscn")

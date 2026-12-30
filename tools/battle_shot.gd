@@ -17,6 +17,10 @@ func _run() -> void:
 	Crypt.prepare()
 	Crypt.levels[Crypt.Id.OLD_BONES] = 1
 	Crypt.start = Field.Place.WOOD
+	if OS.has_environment("ARMS"):
+		await _arms(out)
+		quit()
+		return
 	if OS.has_environment("FARMS"):
 		await _farms(out)
 		quit()
@@ -193,3 +197,37 @@ func _frames(count: int) -> void:
 func _save(out: String, what: String) -> void:
 	root.get_texture().get_image().save_png("%s/%s.png" % [out, what])
 	print("saved ", what)
+
+
+## The dead with their weapons, and a hunter: ARMS=1.
+func _arms(out: String) -> void:
+	Crypt.levels[Crypt.Id.MEMORY] = 3
+	Crypt.levels[Crypt.Id.ZBYSZEK] = 1
+	change_scene_to_file("res://scenes/battle.tscn")
+	await _frames(4)
+	scene = current_scene
+	b = scene.battle
+	b.lord.safe = 1e6
+	b.more_room = 40
+	for i: int in 24:
+		b.horde.raise(b.lord.position + Vector3(-3 + i % 6, 0, -i / 6), PI, i / 24.0, [Horde.Kind.PEASANT, Horde.Kind.GUARD, Horde.Kind.PEASANT, Horde.Kind.ARCHER][i % 4])
+	_skip(3.0)
+	await _look(PI * 0.9, 8.0)
+	_save(out, "arms_army")
+	for i: int in b.people.count:
+		if b.people.kind[i] == People.Kind.HUNTER:
+			_go(Vector2(b.people.x[i], b.people.z[i] + 7.0))
+			for k: int in b.horde.count:
+				b.horde.x[k] = b.lord.position.x + b.horde._place_x[k]
+				b.horde.z[k] = b.lord.position.z + 2.0 + b.horde._place_z[k] * 0.5
+			break
+	for i: int in 600:
+		b.advance(1.0 / 60.0)
+		if b.arrows.count > 2:
+			break
+	await _look(0.5, 13.0)
+	_save(out, "arms_hunter")
+	b.order(Battle.Order.CHARGE)
+	_skip(2.5)
+	await _look(0.5, 14.0)
+	_save(out, "arms_fight")

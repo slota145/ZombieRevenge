@@ -52,9 +52,10 @@ static func restore(extra: Dictionary = {}) -> Battle:
 	if h.is_empty() or not all is Dictionary:
 		return null
 	var d: Dictionary = all
-	for key: String in ["battle", "lord", "horde", "people", "boss"]:
+	for key: String in ["battle", "lord", "horde", "people", "boss", "arrows"]:
 		if not d.get(key) is Dictionary:
-			return null
+			if key != "arrows":  # there were none in older versions
+				return null
 	if not d.get("number") is int:
 		return null
 	extra["turned"] = float(d.get("turned", 0.0))
@@ -85,12 +86,12 @@ static func _pack_all(b: Battle, turned: float) -> Dictionary:
 	var bells: Array = []
 	for bell: Bell in b.people.bells:
 		bells.append(_pack(bell))
-	var out := {"print": _print_of(b), "number": b.number, "turned": turned, "battle": _pack(b), "lord": _pack(b.lord), "horde": _pack(b.horde), "people": _pack(b.people), "boss": _pack(b.boss), "bells": bells}
+	var out := {"print": _print_of(b), "number": b.number, "turned": turned, "battle": _pack(b), "lord": _pack(b.lord), "horde": _pack(b.horde), "people": _pack(b.people), "boss": _pack(b.boss), "arrows": _pack(b.arrows), "bells": bells}
 	if b.huntsman:
 		var traps: Array = []
 		for t: Huntsman.Trap in b.huntsman.traps:
 			traps.append([t.at, t.closed])
-		out["traps"] = traps  # arrows in the air are not worth it
+		out["traps"] = traps  # his arrows in the air are not worth it
 	return out
 
 
@@ -100,6 +101,7 @@ static func _unpack_all(b: Battle, d: Dictionary) -> void:
 	_unpack(b.horde, d["horde"])
 	_unpack(b.people, d["people"])
 	_unpack(b.boss, d["boss"])
+	_unpack(b.arrows, d["arrows"])
 	var bells: Array = d["bells"]
 	for i: int in bells.size():
 		_unpack(b.people.bells[i], bells[i])
@@ -158,8 +160,8 @@ static func _names(what: RefCounted) -> Array[String]:
 
 ## The same for two games whose saves fit each other: the map and the names of the variables.
 static func _print_of(b: Battle) -> int:
-	var parts: Array = [FORMAT, b.field._blocks, b.field.groups, b.field.chests, b.field.graves, b.field.bells]
-	for what: RefCounted in [b, b.lord, b.horde, b.people, b.boss] as Array[RefCounted]:
+	var parts: Array = [FORMAT, b.field._blocks, b.field.groups, b.field.hunters, b.field.chests, b.field.graves, b.field.bells]
+	for what: RefCounted in [b, b.lord, b.horde, b.people, b.boss, b.arrows] as Array[RefCounted]:
 		parts.append(_names(what))
 	return hash(parts)
 

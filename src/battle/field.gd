@@ -17,6 +17,7 @@ const ROWS := 5
 var houses: Array[Array] = []
 var things: Array[Array] = []
 var groups: Array[Array] = []
+var hunters: Array[Vector2] = []
 var grain: Array[Rect2] = []
 var chests: Array[Vector2] = []
 ## Old graves, where somebody still lies.
@@ -148,6 +149,8 @@ func _put(piece: Dictionary, at: Vector2, side: float) -> Vector2:
 			graves.append(at + Vector2(float(t[1]) * side, float(t[2])))
 		if t[0] == &"bell":
 			bells.append(at + Vector2(float(t[1]) * side, float(t[2])))
+	for h: Vector2 in piece.get("hunters", []):
+		hunters.append(at + Vector2(h.x * side, h.y))
 	for g: Array in piece["people"]:
 		groups.append([g[0], g[1], at.x + float(g[2]) * side, at.y + float(g[3]), g[4]])
 	for what: String in ["grain", "beds"]:
@@ -175,6 +178,9 @@ func _plant(rng: RandomNumberGenerator) -> void:
 func _open_for_tree(at: Vector2) -> bool:
 	if absf(at.x - road(at.y)) < 3.0 or at.distance_to(lair) < 13.5 or at.distance_to(Vector2(start.x, start.z)) < 7.0:
 		return false
+	for h: Vector2 in hunters:
+		if at.distance_to(h) < 2.0:
+			return false
 	for g: Array in groups:
 		if at.distance_to(Vector2(g[2], g[3])) < float(g[4]) + 1.5:
 			return false

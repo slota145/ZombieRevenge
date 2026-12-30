@@ -2,22 +2,28 @@ class_name People
 extends Crowd
 ## The living. Peasants run away screaming, to the guards if they can, and get tired. Guards come to where somebody
 ## screams, fight the nearest of the undead or their lord, and go home when there is nobody left to fight. Patrols come
-## later, called by the alarm, and never stop looking for the lord. The Huntsman has a head of his own.
+## later, called by the alarm, and never stop looking for the lord. Hunters keep away and shoot. A boss has a head of his own.
 
 enum State { CALM, FLEE, FIGHT, DEAD, GONE }
 ## How somebody looks because of the horde; the shader knows the same numbers.
 enum Mood { NONE, COLD, FROZEN, SCARED }
-enum Kind { PEASANT, GUARD, HUNTSMAN, PALADIN }
+enum Kind { PEASANT, GUARD, HUNTSMAN, PALADIN, HUNTER }
 
-const HEALTH: Array[float] = [30.0, 70.0, Huntsman.HEALTH, Paladin.HEALTH]
+const HEALTH: Array[float] = [30.0, 70.0, Huntsman.HEALTH, Paladin.HEALTH, 42.0]
 const DAMAGE := 13.0
 const REACH := 1.7
 const STRIKE_EVERY := 1.25
-const SOULS: Array[int] = [1, 2, 25, 40]
+const SOULS: Array[int] = [1, 2, 25, 40, 2]
 const PEASANT_SEES := 7.5
 const GUARD_SEES := 10.0
 ## A scream is heard this far.
 const HEARS := 15.0
+## A hunter shoots from this far, steps back when somebody is this close, and does it this often.
+const HUNTER_SEES := 12.0
+const HUNTER_AWAY := 4.5
+const HUNTER_EVERY := 2.6
+const HUNTER_DAMAGE := 24.0
+const HUNTER_LORD := 9.0
 ## A guard does not chase farther from his home than this.
 const POST := 22.0
 
@@ -37,6 +43,7 @@ var fallen := 0
 var souls := 0
 var boss: Boss
 var bells: Array[Bell] = []
+var arrows: Arrows
 ## How strong the guards of this place are.
 var strength := 1.0
 ## What was loud since the battle asked last.
@@ -104,6 +111,10 @@ func arrive(from: Vector2, least: float, most: float, many: int) -> Vector2:
 	return at
 
 
+func is_boss(i: int) -> bool:
+	return kind[i] == Kind.HUNTSMAN or kind[i] == Kind.PALADIN
+
+
 ## The body has got up as one of the undead.
 func take_away(i: int) -> void:
 	state[i] = State.GONE
@@ -113,7 +124,7 @@ func take_away(i: int) -> void:
 func bodies_near(px: float, pz: float, within: float) -> PackedInt32Array:
 	var found: Array[Vector2] = []
 	for i: int in count:
-		if state[i] == State.DEAD and kind[i] < Kind.HUNTSMAN:
+		if state[i] == State.DEAD and not is_boss(i):
 			var d := Vector2(x[i] - px, z[i] - pz).length()
 			if d <= within:
 				found.append(Vector2(d, i))
@@ -148,8 +159,10 @@ func _think(i: int) -> void:
 		if act[i] == Act.PANIC:
 			act[i] = Act.NONE
 		return
-	if kind[i] >= Kind.HUNTSMAN:
+	if is_boss(i):
 		boss.think()
+	elif kind[i] == Kind.HUNTER:
+		_hunter(i)
 	elif kind[i] == Kind.PEASANT:
 		_peasant(i)
 	else:
@@ -168,7 +181,7 @@ func _feel_the_horde(i: int) -> void:
 			hurt(i, 1.0, horde.x[near], horde.z[near], 0.5, 0)
 			return
 		_cold[i] += PERIOD
-		if frost_freezes and _cold[i] > FREEZES_AFTER and kind[i] < Kind.HUNTSMAN:
+		if frost_freezes and _cold[i] > FREEZES_AFTER and not is_boss(i):
 			_cold[i] = 0.0
 			_still[i] = FROZEN_FOR
 			_frozen[i] = 1
@@ -176,9 +189,9 @@ func _feel_the_horde(i: int) -> void:
 			events.append([&"freeze", Vector3(x[i], 1.0, z[i])])
 	else:
 		_cold[i] = maxf(_cold[i] - PERIOD, 0.0)
-	if near >= 0 and fear > 0.0 and _brave[i] <= 0.0 and _still[i] <= 0.0 and (kind[i] == Kind.PEASANT or (fear_guards and kind[i] == Kind.GUARD)):
+	if near >= 0 and fear > 0.0 and _brave[i] <= 0.0 and _still[i] <= 0.0 and (kind[i] == Kind.PEASANT or kind[i] == Kind.HUNTER or (fear_guards and kind[i] == Kind.GUARD)):
 		_brave[i] = FEAR_AGAIN
-		_still[i] = fear if kind[i] == Kind.PEASANT else fear * 0.5
+		_still[i] = fear * 0.5 if kind[i] == Kind.GUARD else fear
 		_frozen[i] = 0
 		_wind[i] = 0
 		yaw[i] = atan2(horde.x[near] - x[i], horde.z[near] - z[i])
@@ -336,6 +349,61 @@ func _guard(i: int) -> void:
 		gait[i] *= 0.5
 	else:
 		_walk(i, at.x, at.y, REACH * 0.8, _speed[i])
+
+
+## Aims for a moment (one can jump aside), shoots, and never lets anybody come close if he can help it.
+func _hunter(i: int) -> void:
+	if act[i] == Act.AIM:
+		gait[i] *= 0.4
+		if target[i] == NOBODY or (target[i] >= 0 and not horde.alive[target[i]]):
+			act[i] = Act.NONE
+			return
+		if progress[i] < 0.55:  # from now on he does not turn any more
+			var to := _target_place(i)
+			_goal_x[i] = to.x
+			_goal_z[i] = to.y
+		yaw[i] = atan2(_goal_x[i] - x[i], _goal_z[i] - z[i])
+		if progress[i] >= 0.8:
+			act[i] = Act.NONE
+			_cool[i] = HUNTER_EVERY - 1.0
+			arrows.shoot(Vector2(x[i], z[i]), Vector2(_goal_x[i], _goal_z[i]), HUNTER_DAMAGE, HUNTER_LORD)
+			events.append([&"bow", Vector3(x[i], 1.3, z[i])])
+		return
+	if (_turn + i) % 2 == 0:
+		if _danger(i, HUNTER_SEES) != Vector2.INF:
+			if state[i] == State.CALM:
+				noise += 1.0
+				_cool[i] = 0.4
+				events.append([&"hunter", Vector3(x[i], 1.5, z[i])])
+			state[i] = State.FIGHT
+			_fear[i] = 3.0
+	if state[i] != State.FIGHT:
+		_stroll(i)
+		return
+	_fear[i] -= PERIOD
+	if _fear[i] <= 0.0 or target[i] == NOBODY or (target[i] >= 0 and not horde.alive[target[i]]):
+		if _fear[i] <= 0.0:
+			state[i] = State.CALM
+			_goal_x[i] = x[i]
+			_goal_z[i] = z[i]
+		return
+	var here := Vector2(x[i], z[i])
+	var at := _target_place(i)
+	var far := here.distance_to(at)
+	if _cool[i] <= 0.0 and far > 1.6 and arena.clear(here, at):
+		act[i] = Act.AIM
+		progress[i] = 0.0
+		return
+	if far < HUNTER_AWAY:
+		var away := (here - at).normalized() * 5.0
+		var middle := -here / arena.half_wide  # not into the corner of the map
+		away += middle * maxf(middle.length() - 0.75, 0.0) * 12.0
+		_walk(i, here.x + away.x, here.y + away.y, 0.3, _speed[i])
+	elif far > HUNTER_SEES * 0.8 or not arena.clear(here, at):
+		_walk(i, at.x, at.y, 2.0, _speed[i])
+	else:
+		yaw[i] = atan2(at.x - x[i], at.y - z[i])
+		gait[i] *= 0.4
 
 
 func _target_place(i: int) -> Vector2:

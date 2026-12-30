@@ -53,7 +53,7 @@ działają od następnego runu. Gdy aktualizacja zmieni mapę, strefa zaczyna si
 | Trup | Nieumarły | Rola |
 |---|---|---|
 | chłop | zombiak | tani tłum |
-| łucznik | szkielet łucznik | strzela z tyłu |
+| myśliwy (jest, sporadycznie w lesie) | łucznik | trzyma dystans i strzela; po śmierci z Pamięcią mięśni strzela dla nas |
 | rycerz | upiorny rycerz | mocny, zajmuje dużo limitu |
 | zwierzę (ulepszenie krypty) | zombie wilk, niedźwiedź, krowa | szybkość albo siła |
 
@@ -154,6 +154,10 @@ Dusze zostawia każdy pokonany: chłop 1, strażnik 2, Łowczy 25, Paladyn 40. Z
 - **Stare Kości** (jest, 50 dusz): WSTAŃ! działa też na groby. **[P]** Szkielety są szybkie i kruche, a groby odpowiadają
   dopiero, gdy władca ma już kogoś w armii, żeby pierwszych rekrutów dalej kładł własnoręcznie.
 - **Atak i obrona nieumarłych** (są: Ostre zęby i Twarde czaszki): po 5 poziomów, każdy +8%, najwyżej +40%.
+- **Pamięć mięśni** (jest, pomysł autora; ceny 60, 90 i 120 dusz [P]): umarli walczą tym, czym za życia. Poziom 1: strażnicy mają
+  włócznie i sięgają zza pleców kolegów, a Zbyszek ogłusza patelnią. Poziom 2: chłopi biorą widły i sierpy (+35% obrażeń).
+  Poziom 3: myśliwi strzelają z łuków. Szkielety nic nie pamiętają. **[P]** Później w runie: karta wzmacniająca broń,
+  pojawia się dopiero z Pamięcią mięśni.
 - **Trumna Zbyszka** (jest, 40 dusz): weteran Zbyszek przechodzi do następnego runu i rusza z władcą od początku.
   **[P]** Za każdy przeżyty run (z co najmniej 20 pokonanymi) awansuje, od Świeżaka do Generała Garnka: +12% siły i zdrowia za
   stopień. Gdy padnie, nie awansuje, ale wraca w następnym runie. Sam nie liczy się jako armia: nie kopie grobów i nie daje
@@ -201,7 +205,7 @@ podbicia `BASE_LEVEL`; pilnuje tego CI.
 | **P5. Dalej niż las** ✅ | farmy z dzwonami, Paladyn, brama między strefami, Zbyszek, skrót | druga strefa gra się inaczej niż las |
 
 P0 jest pierwszy, bo dzięki niemu każdy następny etap trafia na telefon jednym przyciskiem.
-Po P5 doszedł zapis w trakcie runu (zrobiony, autor sprawdza).
+Po P5 doszedł zapis w trakcie runu, a potem Pamięć mięśni i myśliwi w lesie (zrobione, autor sprawdza).
 
 Po P4 decydujemy, czy gra bawi i co zmienić, zanim zaczniemy robić więcej treści.
 

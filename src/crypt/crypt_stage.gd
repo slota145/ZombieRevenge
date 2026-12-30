@@ -9,6 +9,8 @@ var _souls: MeshInstance3D
 var _glow := OmniLight3D.new()
 var _skeleton: Node3D
 var _zbyszek: MenuFigures.Zombie
+## Spears, pitchforks and bows by the wall, as many kinds as the dead remember.
+var _weapons: Array[Node3D] = []
 var _candles: Array[OmniLight3D] = []
 var _wisps: Array[MeshInstance3D] = []
 var _time := 0.0
@@ -41,6 +43,20 @@ func _ready() -> void:
 	_zbyszek.ground = func(_x: float, _z: float) -> float: return 0.0
 	_zbyszek.position = Vector3(0.65, 0, -1.5)
 	add_child(_zbyszek)
+	var wood := Color("#7a5a3a")
+	var steel := Color("#c3c9cf")
+	var kinds: Array[Array] = [
+		[[Vector3(0, 0.95, 0), Vector3(0.06, 1.9, 0.06), wood], [Vector3(0, 2.02, 0), Vector3(0.12, 0.3, 0.05), steel]],
+		[[Vector3(0, 0.75, 0), Vector3(0.06, 1.5, 0.06), wood], [Vector3(0, 1.5, 0), Vector3(0.38, 0.06, 0.06), steel], [Vector3(-0.16, 1.66, 0), Vector3(0.05, 0.32, 0.05), steel],
+			[Vector3(0, 1.66, 0), Vector3(0.05, 0.32, 0.05), steel], [Vector3(0.16, 1.66, 0), Vector3(0.05, 0.32, 0.05), steel]],
+		[[Vector3(0, 0.9, 0), Vector3(0.08, 0.7, 0.07), Color("#8a6236")], [Vector3(-0.08, 1.35, 0), Vector3(0.07, 0.3, 0.06), Color("#8a6236")], [Vector3(-0.08, 0.45, 0), Vector3(0.07, 0.3, 0.06), Color("#8a6236")]],
+	]
+	for k: int in kinds.size():
+		var one: Array[Array] = []
+		one.assign(kinds[k])
+		var node := MenuFigures.part(self, Vector3(1.2 + k * 0.26, 0, -0.55), one, MenuFigures.solid())
+		node.rotation.x = -0.12
+		_weapons.append(node)
 	camera.fov = 40.0
 	camera.position = Vector3(0, 2.5, 7.2)
 	camera.rotation.x = -0.14
@@ -161,6 +177,8 @@ func _bones() -> void:
 func show_crypt(bought := false) -> void:
 	_skeleton.visible = Crypt.level(Crypt.Id.OLD_BONES) > 0
 	_zbyszek.visible = Crypt.level(Crypt.Id.ZBYSZEK) > 0
+	for k: int in _weapons.size():
+		_weapons[k].visible = Crypt.level(Crypt.Id.MEMORY) > k
 	for i: int in _wisps.size():
 		_wisps[i].visible = Crypt.souls > i * 8
 	_souls.visible = Crypt.souls > 0

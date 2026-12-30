@@ -166,7 +166,7 @@ func _prey(b: Battle, at: Vector2, afraid: bool) -> Vector2:
 	var best := 1e9
 	var out := at
 	for i: int in b.people.count:
-		if not b.people.alive[i] or b.people.kind[i] >= People.Kind.HUNTSMAN or (afraid and b.people.kind[i] == People.Kind.GUARD):
+		if not b.people.alive[i] or b.people.is_boss(i) or (afraid and b.people.kind[i] == People.Kind.GUARD):
 			continue
 		var p := Vector2(b.people.x[i], b.people.z[i])
 		var d := at.distance_to(p)

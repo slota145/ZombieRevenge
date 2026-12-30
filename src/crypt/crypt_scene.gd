@@ -42,6 +42,8 @@ func _ready() -> void:
 	column.anchor_right = 1.0
 	column.anchor_bottom = 1.0
 	column.offset_left = -40.0
+	column.offset_top = 12.0
+	column.offset_bottom = -14.0
 	column.offset_right = -UiStyle.side_margin(get_viewport())
 	var top := HBoxContainer.new()
 	column.add_child(top)
@@ -51,7 +53,14 @@ func _ready() -> void:
 	top.add_child(title)
 	top.add_child(souls)
 	_list.add_theme_constant_override("separation", 10)
-	column.add_child(_list)
+	# the shelves scroll when they do not fit
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	column.add_child(scroll)
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_list)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	column.add_child(row)
@@ -88,6 +97,7 @@ func _shelf(id: Crypt.Id) -> PanelContainer:
 	var level := Crypt.level(id)
 	var most := Crypt.most(id)
 	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS  # a finger may drag the list by it
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	panel.add_child(row)
@@ -109,6 +119,7 @@ func _shelf(id: Crypt.Id) -> PanelContainer:
 			text += ("  →  " if text != "" else "") + Crypt.numbers(id, level + 1)
 		words.add_child(UiStyle.label(text, 21, UiStyle.SOUL))
 	var button := UiStyle.button(Crypt.count_souls(Crypt.price(id)) if level < most else "Gotowe", 22, Vector2(140, 60))
+	button.mouse_filter = Control.MOUSE_FILTER_PASS
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.disabled = not Crypt.can_buy(id)
 	button.add_theme_stylebox_override("disabled", UiStyle.box(Color(UiStyle.STONE, 0.6), UiStyle.EDGE.darkened(0.4), Vector2(18, 8)))

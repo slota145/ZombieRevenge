@@ -40,6 +40,7 @@ var huntsman: Huntsman
 ## The gate to the next place is open; the lord has gone through it.
 var gate_open := false
 var crossed := false
+var arrows := Arrows.new()
 var alarm := 0.0
 var alarm_grows := 1.0
 var alarm_level := 0
@@ -95,6 +96,9 @@ func _init(map := 1, crypt: Dictionary[Crypt.Id, int] = {}, place := Field.Place
 	for at: Vector2 in field.bells:
 		people.bells.append(Bell.new(at))
 	horde.foes = people
+	horde.arrows = arrows
+	people.arrows = arrows
+	horde.memory = crypt.get(Crypt.Id.MEMORY, 0)
 	horde.bite = Crypt.ATTACK[crypt.get(Crypt.Id.ATTACK, 0)]
 	horde.hard = Crypt.DEFENCE[crypt.get(Crypt.Id.DEFENCE, 0)]
 	horde.veteran = Crypt.veteran_at(rank)
@@ -109,6 +113,8 @@ func _init(map := 1, crypt: Dictionary[Crypt.Id, int] = {}, place := Field.Place
 				if field.surface(at.x, at.y) == 0.0:
 					people.settle(at, People.Kind.GUARD if n >= int(g[0]) else People.Kind.PEASANT)
 					break
+	for at: Vector2 in field.hunters:
+		people.settle(at, People.Kind.HUNTER)
 	if place == Field.Place.WOOD:
 		huntsman = Huntsman.new(people, field.lair, number)
 		boss = huntsman
@@ -247,6 +253,7 @@ func advance(delta: float) -> void:
 	thought_horde = horde.advance(delta)
 	thought_people = people.advance(delta)
 	boss.advance(delta, lord, horde)
+	arrows.advance(delta, lord, horde, people)
 	for b: Bell in people.bells:
 		b.cool -= delta
 	people.noise += horde.booms * ALARM_BOOM
