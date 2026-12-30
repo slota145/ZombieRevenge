@@ -7,6 +7,7 @@ const FILE := "user://test_settings.cfg"
 func run() -> void:
 	DirAccess.remove_absolute(FILE)
 	SoundSettings.file = FILE
+	Crypt.file = "user://test_menu_crypt.cfg"
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await wait_frames(3)
 	var menu: Node = current_scene

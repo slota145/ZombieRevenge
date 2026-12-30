@@ -37,6 +37,9 @@ var levels: Dictionary[Upgrades.Id, int] = {}
 var rising_chance := 0.0
 ## Chests that nobody has opened yet.
 var chests: Array[Vector2] = []
+## Graves where somebody still lies, and whether he can call them.
+var graves: Array[Vector2] = []
+var old_bones := false
 var second_chance := true
 ## How many fell apart so that he could stand up again.
 var paid := 0
@@ -62,7 +65,8 @@ var _wants := LordState.Doing.NOTHING
 var _done := false
 
 
-func _init(number := 1) -> void:
+## crypt = the levels of what was bought in the crypt.
+func _init(number := 1, crypt: Dictionary[Crypt.Id, int] = {}) -> void:
 	field = Field.new(number)
 	_rng.seed = number
 	lord.position = field.start
@@ -70,6 +74,10 @@ func _init(number := 1) -> void:
 	horde = Horde.new(field, 0, lord.position)
 	people = People.new(field)
 	horde.foes = people
+	horde.bite = Crypt.ATTACK[crypt.get(Crypt.Id.ATTACK, 0)]
+	horde.hard = Crypt.DEFENCE[crypt.get(Crypt.Id.DEFENCE, 0)]
+	old_bones = crypt.get(Crypt.Id.OLD_BONES, 0) > 0
+	graves = field.graves.duplicate()
 	people.horde = horde
 	people.lord = lord
 	for g: Array in field.groups:
@@ -122,7 +130,21 @@ func order(what: Order) -> void:
 
 
 func bodies_in_reach() -> int:
-	return people.bodies_near(lord.position.x, lord.position.z, lord.raise_reach).size()
+	return graves_in_reach().size() + people.bodies_near(lord.position.x, lord.position.z, lord.raise_reach).size()
+
+
+## Old bones need somebody who digs them out: without an army they do not get up.
+func graves_in_reach() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if old_bones and horde.alive_count > 0:
+		for g: Vector2 in graves:
+			if near_grave(g):
+				out.append(g)
+	return out
+
+
+func near_grave(g: Vector2) -> bool:
+	return g.distance_to(Vector2(lord.position.x, lord.position.z)) < lord.raise_reach
 
 
 func advance(delta: float) -> void:
@@ -367,6 +389,15 @@ func _raise() -> void:
 			break
 		_raise_one(i)
 		lord.health = minf(lord.health + lord.raise_heals, LordState.HEALTH)
+		up += 1
+	for g: Vector2 in graves_in_reach():
+		if horde.alive_count >= limit():
+			events.append([&"full", lord.position])
+			break
+		graves.erase(g)
+		horde.raise(Vector3(g.x, 0, g.y + 1.0), 0.0, _rng.randf(), Horde.Kind.SKELETON)
+		events.append([&"grave", Vector3(g.x, 0, g.y)])
+		raised += 1
 		up += 1
 	events.append([&"raise" if up > 0 else &"nothing", lord.position])
 

@@ -6,6 +6,7 @@ extends Node3D
 var _material := ShaderMaterial.new()
 var _field: Field
 var _parts: Dictionary[Vector2i, MeshBuilder] = {}
+var _flames: Dictionary[Vector2, Node3D] = {}
 var _chests: Dictionary[Vector2, Node3D] = {}
 var _rng := RandomNumberGenerator.new()
 
@@ -15,7 +16,8 @@ func show_lord(at: Vector3) -> void:
 	_material.set_shader_parameter("lord", at + Vector3(0, 1.2, 0))
 
 
-func show_field(field: Field) -> void:
+## flames = small lights on the graves, when the lord can call old bones.
+func show_field(field: Field, flames := false) -> void:
 	var moon := DirectionalLight3D.new()
 	moon.light_color = Color("#dfe0ee")
 	moon.light_energy = 1.05
@@ -80,6 +82,17 @@ func show_field(field: Field) -> void:
 			[Vector3(-0.3, 0.38, 0), Vector3(0.1, 0.7, 0.68), Color("#b08d45")], [Vector3(0.3, 0.38, 0), Vector3(0.1, 0.7, 0.68), Color("#b08d45")]], MenuFigures.solid())
 		MenuFigures.part(chest, Vector3.ZERO, [[Vector3(0, 0.46, 0.33), Vector3(0.16, 0.2, 0.04), Color.WHITE], [Vector3(0, 1.5, 0), Vector3(0.05, 1.2, 0.05), Color.WHITE]], MenuFigures.glowing(MenuFigures.SOUL, 0.9))
 		_chests[c] = chest
+
+	if flames:
+		for g: Vector2 in field.graves:
+			_flames[g] = MenuFigures.part(self, Vector3(g.x, 0, g.y + 1.0), [[Vector3(0, 0.3, 0), Vector3(0.2, 0.22, 0.2), Color.WHITE], [Vector3(0.02, 0.48, 0), Vector3(0.11, 0.18, 0.11), Color.WHITE],
+				[Vector3(-0.02, 0.62, 0), Vector3(0.05, 0.12, 0.05), Color.WHITE]], MenuFigures.glowing(MenuFigures.SOUL, 0.9))
+
+
+func open_grave(at: Vector2) -> void:
+	if _flames.has(at):
+		_flames[at].queue_free()
+		_flames.erase(at)
 
 
 ## The mesh of the piece of the world this place belongs to; pieces out of sight are not drawn.

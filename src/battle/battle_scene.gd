@@ -10,6 +10,7 @@ const SOUNDS: Dictionary[StringName, AudioStream] = {
 	&"boom": preload("res://assets/sounds/boom.ogg"), &"pop": preload("res://assets/sounds/pop.ogg"), &"chest": preload("res://assets/sounds/chest.ogg"),
 	&"huntsman": preload("res://assets/sounds/alarm.ogg"), &"patrol": preload("res://assets/sounds/alarm.ogg"), &"kick": preload("res://assets/sounds/hit.ogg"),
 	&"freeze": preload("res://assets/sounds/freeze.ogg"), &"gasp": preload("res://assets/sounds/gasp.ogg"), &"alone": preload("res://assets/sounds/groan.ogg"),
+	&"grave": preload("res://assets/sounds/skeleton.ogg"),
 	&"second": preload("res://assets/sounds/bones.ogg"), &"risen": preload("res://assets/sounds/raise.ogg"),
 }
 const MUSIC := preload("res://assets/sounds/menu_music.ogg")
@@ -47,6 +48,7 @@ var _last_sound: Dictionary[StringName, float] = {}
 var _mouse_strike := false
 var _said := 0.0
 var _news := 0.0
+var _banked := 0
 var _health_before := LordState.HEALTH
 var _end_in := 1.6
 var _time := 0.0
@@ -57,10 +59,11 @@ func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	SoundSettings.prepare()
 	DisplayServer.screen_set_keep_on(true)
-	battle = Battle.new(randi() % 1000000)
+	Crypt.prepare()
+	battle = Battle.new(randi() % 1000000, Crypt.levels)
 	_place = FieldView.new()
 	add_child(_place)
-	_place.show_field(battle.field)
+	_place.show_field(battle.field, battle.old_bones)
 	add_child(_undead)
 	add_child(_living)
 	_undead.show_crowd(battle.horde, 260)
@@ -200,9 +203,10 @@ func pause() -> void:
 		return
 	if _upgrades:
 		return
+	_bank()
 	_controls(false)
 	_pause = MenuPanel.new("Przerwa")
-	_pause.add_text("Zombiaki stoją i udają, że to ich pomysł.", 21, UiStyle.FADED)
+	_pause.add_text("Zombiaki stoją i udają, że to ich pomysł. Zebrane dusze są już w krypcie.", 21, UiStyle.FADED)
 	if not battle.levels.is_empty():
 		var grid := GridContainer.new()
 		grid.columns = 2
@@ -376,6 +380,9 @@ func _show_events() -> void:
 			&"alone":
 				_effects.ring(at, 1.6)
 				_effects.bits(at, MenuFigures.SOUL, 6, 3.0)
+			&"grave":
+				_place.open_grave(Vector2(at.x, at.z))
+				_effects.bits(at + Vector3(0, 0.3, 1.0), Color("#5a4636"), 12, 4.0)
 			&"trap", &"kick":
 				_effects.bits(at, Color("#d5dade"), 8, 3.5)
 			&"puff":
@@ -399,7 +406,11 @@ func _show_events() -> void:
 			&"full":
 				_tell("Więcej nie utrzymasz. Limit rośnie z każdym pokonanym.")
 			&"nothing":
-				if battle.people.fallen == 0:
+				if battle.horde.alive_count >= battle.limit():
+					pass  # told by "full"
+				elif battle.graves.any(battle.near_grave):
+					_tell("Kości czekają na łopatę. Najpierw zwerbuj kogoś, kto kopie." if battle.old_bones else "Za stare kości na Twoją moc. Może krypta coś poradzi?")
+				elif battle.people.fallen == 0:
 					_tell("Tu nie ma kogo wskrzesić. Najpierw kogoś połóż.")
 	battle.events.clear()
 	battle.horde.events.clear()
@@ -430,7 +441,7 @@ func _tell(text: String) -> void:
 
 func _say() -> void:
 	_army.text = "Armia: %d / %d" % [battle.horde.alive_count, battle.limit()]
-	_left.text = "Żywi: %d  ·  %d kl./s" % [battle.people.alive_count, Engine.get_frames_per_second()]
+	_left.text = "Dusze: %d  ·  Żywi: %d  ·  %d kl./s" % [battle.people.souls, battle.people.alive_count, Engine.get_frames_per_second()]
 	_alarm_text.text = "Alarm" if battle.alarm < 100.0 else "Alarm: cała okolica Cię szuka!"
 	if _news > 0.0:
 		return
@@ -455,8 +466,14 @@ func _show_end() -> void:
 	end = MenuPanel.new("Las jest Twój!" if won else "Kupka kości")
 	end.add_text("Łowczy upolowany. Zombiaki kłócą się o jego kapelusz." if won else "Kości do kości, korona na głowę i jeszcze raz.", 21, UiStyle.FADED)
 	end.add_text("Czas: %d:%02d\nNajwiększa armia: %d\nWskrzeszeni: %d\nPokonani: %d\nPoziomy ulepszeń: %d" % [int(battle.seconds) / 60, int(battle.seconds) % 60, battle.most, battle.raised, battle.people.fallen, _all_levels()], 23)
+	_bank()
+	var souls := end.add_text("Do krypty: +%s, razem %d" % [Crypt.count_souls(battle.people.souls), Crypt.souls], 25, UiStyle.SOUL)
+	souls.name = "Souls"
+	var crypt := UiStyle.button("Do krypty")
+	crypt.pressed.connect(go_to_crypt)
+	end.column.add_child(crypt)
 	var again := UiStyle.button("Jeszcze raz")
-	UiStyle.shine(again)
+	UiStyle.shine(crypt if Crypt.can_buy_anything() else again)
 	again.pressed.connect(get_tree().reload_current_scene)
 	end.column.add_child(again)
 	end.back.text = "Menu"
@@ -465,7 +482,18 @@ func _show_end() -> void:
 	_ui.add_child(end)
 
 
+## The souls of this run go to the crypt; also in the middle of it, because a phone may close the game at any time.
+func _bank() -> void:
+	Crypt.add(battle.people.souls - _banked)
+	_banked = battle.people.souls
+
+
+func go_to_crypt() -> void:
+	get_tree().change_scene_to_file("res://scenes/crypt.tscn")
+
+
 func go_back() -> void:
+	_bank()
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 

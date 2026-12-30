@@ -16,6 +16,8 @@ var things: Array[Array] = []
 var groups: Array[Array] = []
 var grain: Array[Rect2] = []
 var chests: Array[Vector2] = []
+## Old graves, where somebody still lies.
+var graves: Array[Vector2] = []
 var trees: Array[Vector2] = []
 var start := Vector3(0, 0, 69)
 var lair := Vector2(0, -60)
@@ -104,6 +106,8 @@ func _put(piece: Dictionary, at: Vector2, side: float) -> Vector2:
 		houses.append([at.x + float(h[0]) * side, at.y + float(h[1]), h[2], h[3]])
 	for t: Array in piece["things"]:
 		things.append([t[0], at.x + float(t[1]) * side, at.y + float(t[2]), t[3], t[4]])
+		if t[0] == &"grave" and float(t[3]) < 0.5:  # the big one is only a monument
+			graves.append(at + Vector2(float(t[1]) * side, float(t[2])))
 	for g: Array in piece["people"]:
 		groups.append([g[0], g[1], at.x + float(g[2]) * side, at.y + float(g[3]), g[4]])
 	if piece.has("grain"):

@@ -13,6 +13,7 @@ const HEALTH: Array[float] = [30.0, 70.0, Huntsman.HEALTH]
 const DAMAGE := 13.0
 const REACH := 1.7
 const STRIKE_EVERY := 1.25
+const SOULS: Array[int] = [1, 2, 25]
 const PEASANT_SEES := 7.5
 const GUARD_SEES := 10.0
 ## A scream is heard this far.
@@ -32,6 +33,8 @@ const FROZEN_FOR := 1.5
 var horde: Horde
 var lord: LordState
 var fallen := 0
+## What the lord brings to his crypt from this run.
+var souls := 0
 var huntsman: Huntsman
 ## What was loud since the battle asked last.
 var noise := 0.0
@@ -299,6 +302,7 @@ func _land(i: int) -> void:
 func _die(i: int) -> void:
 	state[i] = State.DEAD
 	fallen += 1
+	souls += SOULS[kind[i]]
 	mood[i] = Mood.NONE
 	just_fallen.append(i)
 	events.append([&"fall", Vector3(x[i], 0.5, z[i])])

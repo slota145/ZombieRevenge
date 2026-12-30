@@ -11,7 +11,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var out := OS.get_cmdline_user_args()[0]
-	seed(3)
+	seed(int(OS.get_environment("MAP")) if OS.has_environment("MAP") else 3)
+	Crypt.file = "user://shot_crypt.cfg"
+	Crypt.prepare()
+	Crypt.levels[Crypt.Id.OLD_BONES] = 1
 	change_scene_to_file("res://scenes/battle.tscn")
 	await _frames(4)
 	scene = current_scene
@@ -21,6 +24,18 @@ func _run() -> void:
 	b.people.hurt(0, 100.0, 0.0, 80.0, 2.0)
 	for i: int in 14:
 		b.horde.raise(Vector3(b.lord.position.x - 3 + i % 6, 0, 62 - i / 6), PI, i / 14.0, 1 if i % 4 == 0 else 0)
+	# old graves: before and after the call
+	if not b.graves.is_empty():
+		_go(b.graves[0] + Vector2(1.5, 3.5))
+		_skip(3.0)
+		await _look(0.0, 10.0)
+		_save(out, "run_graves")
+		b.more_room = 20
+		b._raise()
+		scene.set_process(true)
+		await create_timer(2.0).timeout
+		await _look(0.0, 9.0)
+		_save(out, "run_skeletons")
 	# a chest
 	_go(b.chests[0] + Vector2(1.0, 3.0))
 	_skip(5.0)

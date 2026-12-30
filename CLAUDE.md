@@ -68,10 +68,13 @@
   kawałków w `pieces.gd`, ulepszenia są w `upgrades.gd`, Łowczy w `huntsman.gd`. Po zmianie liczb puść
   `tests/test_battle.gd`: bot gra w nim cztery runy i wypisuje, jak mu poszło (ma wygrywać, ale nie z pełnym zdrowiem).
   Zrzuty: `tools/screenshot.sh <folder> 1600x720 battle`.
+- Krypta: `src/crypt/crypt.gd` to dusze, ceny i zapis (`user://crypt.cfg`), `crypt_scene.gd` sklep, `crypt_stage.gd` obraz.
+  Testy i zrzuty ustawiają własny `Crypt.file`.
 
 ## Stan
 
 P0 i P1 zrobione. Telefon autora (Galaxy S25 Ultra) ciągnie 1500 zombiaków w 119 kl./s z cieniami; słabszych telefonów nie
 sprawdziliśmy. P2 (walka) autorowi się podoba, horda trzyma się razem. P3 (mały run) też („run fajny"),
-po nim doszły poziomy i rzadkość ulepszeń, mróz, strach i samowskrzeszanie; czekają na ocenę autora. Test hordy jest w
-ustawieniach. Następny etap: P4, mała krypta. Zacznij go, gdy autor da znać.
+po nim doszły poziomy i rzadkość ulepszeń, mróz, strach i samowskrzeszanie; autorowi się podobają. P4 (mała krypta: dusze, Stare
+Kości, atak i obrona) zrobiona, czeka na ocenę autora. Potem razem decydujemy, co dalej (`docs/GDD.md`, plan etapów).
+Test hordy jest w ustawieniach.

@@ -66,13 +66,13 @@ func _line(text: String, size_of: int, color: Color) -> Label:
 	return l
 
 
-## Five squares, as many full ones as levels; those above had are brighter: they are new.
-static func pips(level: int, color: Color, had: int) -> HBoxContainer:
+## As many squares as there are levels, as many full ones as levels; those above had are brighter: they are new.
+static func pips(level: int, color: Color, had: int, most := Upgrades.LEVELS) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 7)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for i: int in Upgrades.LEVELS:
+	for i: int in most:
 		var square := ColorRect.new()
 		square.custom_minimum_size = Vector2(20, 14)
 		square.color = Color(0, 0, 0, 0.5) if i >= level else color if i < had else UiStyle.SOUL

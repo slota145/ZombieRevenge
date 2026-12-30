@@ -7,13 +7,13 @@ extends Crowd
 ## So the pile grows into a ramp by itself, and a higher wall needs many more bodies.
 
 enum State { FOLLOW, STORM, PILED, OVER, CHARGE, RISING, DEAD, GONE }
-## What they were in life; ZBYSZEK wears his pot.
-enum Kind { PEASANT, GUARD, ZBYSZEK }
+## What they were in life; ZBYSZEK wears his pot, a SKELETON comes from an old grave: quick and fragile.
+enum Kind { PEASANT, GUARD, ZBYSZEK, SKELETON }
 
 ## Half of the width of the place where they go over the wall.
 const BREACH := 0.9
-const HEALTH: Array[float] = [40.0, 75.0, 60.0]
-const DAMAGE: Array[float] = [9.0, 14.0, 12.0]
+const HEALTH: Array[float] = [40.0, 75.0, 60.0, 32.0]
+const DAMAGE: Array[float] = [9.0, 14.0, 12.0, 11.0]
 const REACH := 1.15
 const STRIKE_EVERY := 1.1
 ## Those who follow attack only who comes this close, and only this close to the leader.
@@ -44,6 +44,9 @@ var foes: Crowd
 # upgrades of this run
 var haste := 1.0
 var tough := 1.0
+# upgrades of the crypt
+var bite := 1.0
+var hard := 1.0
 ## 0 = they do not explode, or do not go on without a head.
 var boom_damage := 0.0
 var boom_reach := 0.0
@@ -100,7 +103,8 @@ func raise(at: Vector3, turned: float, its_look: float, its_kind: int) -> int:
 		i = _free[_free.size() - 1]
 		_free.resize(_free.size() - 1)
 		_settle(i, at, turned, its_look, its_kind, HEALTH[its_kind])
-	health[i] *= tough
+	health[i] *= tough * hard
+	_speed[i] = _rng.randf_range(2.5, 3.7) * haste * (1.2 if its_kind == Kind.SKELETON else 1.0)
 	state[i] = State.RISING
 	act[i] = Act.RISE
 	return i
@@ -144,7 +148,7 @@ func hurt(i: int, damage: float, from_x: float, from_z: float, push: float, stun
 	if headless_time > 0.0 and alive[i] and not headless[i] and health[i] <= damage and state[i] != State.RISING:
 		headless[i] = 1
 		_rest[i] = headless_time
-		health[i] = HEALTH[kind[i]] * tough + damage
+		health[i] = HEALTH[kind[i]] * tough * hard + damage
 		events.append([&"pop", Vector3(x[i], y[i] + 1.6, z[i])])
 	super(i, damage, from_x, from_z, push, stun)
 
@@ -306,7 +310,7 @@ func _attack(i: int, in_pack: bool) -> bool:
 func _land(i: int) -> void:
 	var who := target[i]
 	if foes and who >= 0 and foes.alive[who] and Vector2(foes.x[who] - x[i], foes.z[who] - z[i]).length() < REACH + 0.6:
-		foes.hurt(who, DAMAGE[kind[i]], x[i], z[i], 0.5, 0)
+		foes.hurt(who, DAMAGE[kind[i]] * bite, x[i], z[i], 0.5, 0)
 
 
 func _die(i: int) -> void:

@@ -3,12 +3,12 @@ extends MultiMeshInstance3D
 ## Draws a whole Crowd at once: one mesh, one draw call, one shader (crowd.gdshader).
 
 enum Bone { BODY, HEAD, ARM_L, ARM_R, LEG_L, LEG_R }
-## From BONE on: the colours of FIXED. HOOD and BOW are for the Huntsman, POT is for Zbyszek, HELMET to STEEL for guards, STRAW for some peasants.
-enum Tint { SKIN = 0, SKIN_DARK = 1, SHIRT = 2, SHIRT_DARK = 3, TROUSERS = 4, BONE = 9, DARK, EYE, SHOE, HAIR, POT, HELMET, TABARD, WOOD, STEEL, STRAW, HOOD, BOW }
+## From BONE on: the colours of FIXED. HOOD and BOW are for the Huntsman, POT is for Zbyszek, RIBS for skeletons, HELMET to STEEL for guards, STRAW for some peasants.
+enum Tint { SKIN = 0, SKIN_DARK = 1, SHIRT = 2, SHIRT_DARK = 3, TROUSERS = 4, BONE = 9, DARK, EYE, SHOE, HAIR, POT, HELMET, TABARD, WOOD, STEEL, STRAW, HOOD, BOW, RIBS }
 
 const SHADER := preload("res://assets/shaders/crowd.gdshader")
 const FIXED: Array[Color] = [MenuFigures.BONE, Color("#21171b"), Color("#f1eed6"), Color("#3a2a20"), Color("#3b2c22"), Color("#6b747d"),
-	Color("#8d959e"), Color("#9c3434"), Color("#7a5a3a"), Color("#c3c9cf"), Color("#d8b45c"), Color("#3f6b3a"), Color("#8a6236")]
+	Color("#8d959e"), Color("#9c3434"), Color("#7a5a3a"), Color("#c3c9cf"), Color("#d8b45c"), Color("#3f6b3a"), Color("#8a6236"), Color("#d9d2b8")]
 const LIVING_SKINS: Array[Color] = [Color("#e8b995"), Color("#d9a27c"), Color("#f0c8a6"), Color("#b98460")]
 
 static var _meshes: Dictionary[bool, ArrayMesh] = {}
@@ -131,6 +131,11 @@ static func body(of_the_living := false) -> ArrayMesh:
 		])
 	else:
 		parts.append_array([
+			[Bone.BODY, Tint.RIBS, Vector3(0, 0.96, -0.03), Vector3(0.1, 0.62, 0.1)],
+			[Bone.BODY, Tint.RIBS, Vector3(0, 1.17, 0), Vector3(0.48, 0.07, 0.24)],
+			[Bone.BODY, Tint.RIBS, Vector3(0, 1.05, 0), Vector3(0.42, 0.06, 0.24)],
+			[Bone.BODY, Tint.RIBS, Vector3(0, 0.94, 0), Vector3(0.34, 0.06, 0.22)],
+			[Bone.BODY, Tint.RIBS, Vector3(0, 0.72, 0), Vector3(0.34, 0.12, 0.2)],
 			[Bone.BODY, Tint.BONE, Vector3(0.12, 0.92, 0.155), Vector3(0.13, 0.1, 0.03)],
 			[Bone.HEAD, Tint.DARK, Vector3(0, 1.34, 0.22), Vector3(0.22, 0.08, 0.02)],
 			[Bone.HEAD, Tint.EYE, Vector3(-0.1, 1.51, 0.22), Vector3(0.13, 0.13, 0.03)],

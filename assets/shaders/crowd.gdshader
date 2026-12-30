@@ -24,7 +24,7 @@ uniform vec4 raise_at = vec4(0.0);
 uniform vec3 skins[4] : source_color;
 uniform vec3 shirts[5] : source_color;
 uniform vec3 trousers[3] : source_color;
-uniform vec3 fixed_colors[13] : source_color; // from CrowdView.Tint.BONE on
+uniform vec3 fixed_colors[14] : source_color; // from CrowdView.Tint.BONE on
 
 varying flat vec3 paint;
 varying flat vec3 shine;
@@ -73,7 +73,13 @@ void vertex() {
 	float climbing = smoothstep(0.1, 0.35, pose) * (1.0 - lying);
 	float down = act == DEAD ? done * done : act == RISE ? 1.0 - smoothstep(0.15, 0.9, done) : 0.0;
 	float blow = act == STRIKE ? sin(done * PI) : 0.0;
+	bool bony = !living && kind == 3;
 	vec3 p = VERTEX;
+	if (bony && bone >= 2) { // thin arms and legs
+		float middle = (bone == 2 || bone == 4 ? -1.0 : 1.0) * (bone < 4 ? 0.3 : 0.12);
+		p.x = middle + (p.x - middle) * 0.5;
+		p.z *= bone < 4 ? 1.0 : 0.55;
+	}
 	vec3 n = NORMAL;
 	vec3 joint = vec3(0.0, UV2.x, UV2.y);
 	mat3 turn = mat3(1.0);
@@ -131,7 +137,10 @@ void vertex() {
 			|| (tint == 13 && (pot || guard || hat || hunts || some(look, 4.0) < 0.15)) || (!living && bone == 3 && some(look, 5.0) < 0.12)) {
 		p = joint;
 	}
-	if ((tint >= 20 && !hunts) || (beheaded && bone == 1)) {
+	if (tint == 22 ? !bony : bony && (tint == 2 || tint == 9 || tint == 13)) {
+		p = joint;
+	}
+	if (((tint == 20 || tint == 21) && !hunts) || (beheaded && bone == 1)) {
 		p = joint;
 	}
 	// the whole body: leans ahead while walking, lies in the pile, falls on its back
@@ -147,16 +156,23 @@ void vertex() {
 	VERTEX = yaw * p + INSTANCE_CUSTOM.xyz * back;
 	NORMAL = yaw * n;
 
-	if (tint < 2) {
+	if (bony && (tint < 6 || tint == 12)) {
+		paint = fixed_colors[0] * (tint == 1 || tint == 3 ? 0.8 : 1.0) * mix(0.85, 1.05, some(look, 7.0));
+	} else if (bony && tint == 11) {
+		paint = fixed_colors[1];
+	} else if (tint < 2) {
 		paint = skins[int(some(look, 7.0) * 3.99)] * (tint == 1 ? 0.62 : 1.0);
 	} else if (tint < 4) {
 		paint = shirts[int(some(look, 8.0) * 4.99)] * (tint == 3 ? 0.65 : 1.0);
 	} else if (tint < 6) {
 		paint = trousers[int(some(look, 9.0) * 2.99)];
 	} else {
-		paint = fixed_colors[clamp(tint - 9, 0, 12)];
+		paint = fixed_colors[clamp(tint - 9, 0, 13)];
 	}
 	shine = vec3(0.0);
+	if (bony && tint == 10 && bone == 1 && VERTEX.y > 1.42) {
+		shine = SOUL * 0.9; // his eyes
+	}
 	if (mood == 1 || mood == 2) {
 		paint = mix(paint, vec3(0.42, 0.75, 1.0), mood == 2 ? 0.8 : 0.4);
 		shine = vec3(0.05, 0.12, 0.2) * (mood == 2 ? 1.5 : 0.5);

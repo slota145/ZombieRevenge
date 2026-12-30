@@ -6,6 +6,8 @@ var scene: Node
 
 
 func run() -> void:
+	Crypt.file = "user://test_battle_crypt.cfg"
+	DirAccess.remove_absolute(Crypt.file)
 	change_scene_to_file("res://scenes/battle.tscn")
 	await _frames(3)
 	scene = current_scene
@@ -74,6 +76,11 @@ func run() -> void:
 	scene.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await _frames(5)
 	check(scene._pause == null and scene.battle.seconds > seconds, "and ends it")
+	scene.battle.people.souls = 7
+	scene.pause()
+	check(Crypt.souls == 7, "a break already brings the souls to the crypt")
+	scene.pause()
+	scene.battle.people.souls = 12
 	scene.battle.lord.safe = 0.0
 	scene.battle.lord.hurt(1000.0)
 	scene._end_in = 0.1
@@ -83,6 +90,7 @@ func run() -> void:
 			break
 	check(scene.end != null and not scene.strike.visible, "the lord falls: the end panel")
 	scene.go_back()
+	check(Crypt.souls == 12, "the end brings the rest, once")
 	await _frames(3)
 	check(current_scene.scene_file_path == "res://scenes/main_menu.tscn", "back to the menu")
 

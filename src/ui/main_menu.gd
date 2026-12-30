@@ -10,6 +10,7 @@ const CLICK := preload("res://assets/sounds/click.ogg")
 ## The panel over the menu (settings), or null.
 var panel: MenuPanel
 var play := UiStyle.button("Graj", 30, Vector2(0, 68))
+var crypt := UiStyle.button("Krypta", 26)
 var settings := UiStyle.button("Ustawienia", 26)
 var quit := UiStyle.button("Wyjdź", 26)
 var version := UiStyle.label("", 18)
@@ -34,6 +35,10 @@ func _ready() -> void:
 	_sounds()
 	play.pressed.connect(open_play)
 	settings.pressed.connect(open_settings)
+	Crypt.prepare()
+	if Crypt.souls > 0:
+		crypt.text = "Krypta  ·  " + Crypt.count_souls(Crypt.souls)
+	crypt.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/crypt.tscn"))
 	quit.pressed.connect(get_tree().quit)
 	update_button.pressed.connect(_on_update_pressed)
 	version.text = version_label()
@@ -75,7 +80,7 @@ func _build() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 18
 	_column.add_child(gap)
-	for b: Button in [play, settings, quit]:
+	for b: Button in [play, crypt, settings, quit]:
 		b.custom_minimum_size.x = 340
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		_column.add_child(b)

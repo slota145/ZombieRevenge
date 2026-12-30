@@ -134,8 +134,11 @@ Wybierasz 1 z 3. Wybór jest po 3, 8, 14, 21, 29, 38, 48 i 60 pokonanych oraz ze
 
 ### W krypcie (na stałe, za dusze)
 
-- **Stare Kości:** wskrzeszanie szkieletów z cmentarzy.
-- **Atak i obrona nieumarłych:** proste ulepszenia, kilka poziomów i górny limit.
+Dusze zostawia każdy pokonany: chłop 1, strażnik 2, Łowczy 25. Zostają też po przegranej. Liczby są w `src/crypt/crypt.gd`.
+
+- **Stare Kości** (jest, 50 dusz): WSTAŃ! działa też na groby. **[P]** Szkielety są szybkie i kruche, a groby odpowiadają
+  dopiero, gdy władca ma już kogoś w armii, żeby pierwszych rekrutów dalej kładł własnoręcznie.
+- **Atak i obrona nieumarłych** (są: Ostre zęby i Twarde czaszki): po 5 poziomów, każdy +8%, najwyżej +40%.
 - **Trumna Zbyszka:** weteran Zbyszek przechodzi do następnego runu. **[P]** Z czasem dostaje lepszy garnek na głowę.
 - **[P] Zwierzyniec:** wskrzeszanie zwierząt.
 - **[P] Krawiec:** zszywa kilka trupów w jednego wielkiego.
@@ -146,7 +149,7 @@ Wybierasz 1 z 3. Wybór jest po 3, 8, 14, 21, 29, 38, 48 i 60 pokonanych oraz ze
 Działają jak w NewHaven, są w grze od pierwszej wersji do pobrania.
 
 **Menu główne:** tytuł, przyciski, wyciszanie muzyki i dźwięków, w rogu numer wersji i aktualizacja. **[P]** Przyciski
-prototypu: Graj, Ustawienia, Wyjdź. „Kontynuuj" dojdzie z zapisem gry, „Krypta" razem z kryptą.
+prototypu: Graj, Ustawienia, Wyjdź. „Kontynuuj" dojdzie z zapisem gry. „Krypta" już jest.
 
 **Aktualizacja:**
 1. Menu samo sprawdza, czy jest nowa wersja.
@@ -176,7 +179,7 @@ podbicia `BASE_LEVEL`; pilnuje tego CI.
 | **P1. Test hordy** ✅ | plac z murem, tłum i kupa trupów, licznik płynności | wiemy, ilu nieumarłych uciągnie telefon autora |
 | **P2. Walka** ✅ | władca, ciosy, jeden czar, ludzie, wskrzeszanie świeżych trupów, rozkazy | pierwsze 20 zombiaków bawi |
 | **P3. Mały run** ✅ | las z kawałkiem farmy, alarm, około 6 ulepszeń, Łowczy, druga szansa | da się wygrać i przegrać |
-| **P4. Mała krypta** | dusze, Stare Kości, atak i obrona | po przegranej chce się kliknąć „jeszcze raz" |
+| **P4. Mała krypta** (zrobiona, autor sprawdza) | dusze, Stare Kości, atak i obrona | po przegranej chce się kliknąć „jeszcze raz" |
 
 P0 jest pierwszy, bo dzięki niemu każdy następny etap trafia na telefon jednym przyciskiem.
 Po P4 decydujemy, czy gra bawi i co zmienić, zanim zaczniemy robić więcej treści.

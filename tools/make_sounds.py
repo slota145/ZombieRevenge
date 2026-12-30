@@ -140,6 +140,9 @@ def battle():
     x = t(1.2)  # a chest, or something new learned
     save("chest", sum(np.sin(2 * np.pi * hz(n) * np.maximum(x - i * .09, 0)) * np.exp(-np.maximum(x - i * .09, 0) * 5) * (x > i * .09) for i, n in enumerate([62, 65, 69, 74])), .45)
 
+    x = t(.7)  # old bones put themselves together: a rattle of dry knocks
+    save("skeleton", sum(np.sin(2 * np.pi * f * np.maximum(x - d, 0)) * np.exp(-np.maximum(x - d, 0) * 55) * (x > d)
+                      for f, d in [(620, 0), (840, .07), (560, .13), (980, .2), (700, .25), (1150, .33), (640, .38), (900, .46), (1300, .5)]), .4)
     x = t(.5)  # somebody freezes to the bone
     save("freeze", sum(np.sin(2 * np.pi * f * np.maximum(x - d, 0)) * np.exp(-np.maximum(x - d, 0) * 30) * (x > d) for f, d in [(2100, 0), (2700, .05), (3300, .09), (2450, .15), (3900, .2)])
          + band(len(x), 3000, 8000) * np.exp(-x * 14) * .6, .4)

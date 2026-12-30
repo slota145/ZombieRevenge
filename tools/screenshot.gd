@@ -8,6 +8,14 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var out := OS.get_cmdline_user_args()[0]
+	Crypt.file = "user://shot_crypt.cfg"
+	Crypt.prepare()
+	for rich: bool in [false, true]:
+		Crypt.souls = 64 if rich else 9
+		Crypt.levels = {Crypt.Id.OLD_BONES: int(rich), Crypt.Id.ATTACK: 2 * int(rich), Crypt.Id.DEFENCE: 5 * int(rich)} as Dictionary[Crypt.Id, int]
+		change_scene_to_file("res://scenes/crypt.tscn")
+		await _frames(20)
+		_save(out, "crypt_rich" if rich else "crypt_poor")
 	var updater: Node = root.get_node("Updater")
 	change_scene_to_file("res://scenes/main_menu.tscn")
 	await _frames(40)
