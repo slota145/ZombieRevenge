@@ -59,13 +59,13 @@ func run() -> void:
 	_touch(1, card.get_global_rect().get_center(), true)
 	_touch(1, card.get_global_rect().get_center(), false)
 	await _frames(2)
-	check(scene.battle.taken.is_empty(), "a finger that comes too early chooses nothing")
+	check(scene.battle.levels.is_empty(), "a finger that comes too early chooses nothing")
 	await create_timer(0.6).timeout
 	_touch(1, card.get_global_rect().get_center(), true)
 	_touch(1, card.get_global_rect().get_center(), false)
 	_touch(0, on_stick, false)
 	await _frames(3)
-	check(scene.battle.taken == [id] and scene._upgrades == null and scene.strike.visible, "the second finger chooses")
+	check(scene.battle.levels == ({id: 1} as Dictionary[Upgrades.Id, int]) and scene._upgrades == null and scene.strike.visible, "the second finger chooses")
 	scene.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await _frames(2)
 	var seconds: float = scene.battle.seconds

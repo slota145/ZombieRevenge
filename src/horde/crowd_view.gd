@@ -79,7 +79,7 @@ func _write(i: int) -> void:
 	m.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO) if gone else Basis.IDENTITY, at))
 	var act := c.act[i]
 	m.set_instance_color(i, Color(c.kind[i] + minf(c.look[i], 0.999), c.gait[i] + (2.0 if c.flash[i] else 0.0),
-		act + minf(c.pose[i] if act == Crowd.Act.NONE else c.progress[i], 0.999), minf(fposmod(c.yaw[i], TAU) / TAU, 0.999) + (2.0 if c.headless[i] else 0.0)))
+		act + minf(c.pose[i] if act == Crowd.Act.NONE else c.progress[i], 0.999), minf(fposmod(c.yaw[i], TAU) / TAU, 0.999) + 2.0 * ((c as People).mood[i] if living else c.headless[i])))
 	m.set_instance_custom_data(i, Color(c.old_x[i] - at.x, c.old_y[i] - at.y, c.old_z[i] - at.z, angle_difference(c.yaw[i], c.old_yaw[i])))
 
 

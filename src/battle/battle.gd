@@ -32,7 +32,9 @@ var alarm_level := 0
 var more_room := 0
 ## What the player can choose now; the battle waits while it is not empty.
 var offer: Array[Upgrades.Id] = []
-var taken: Array[Upgrades.Id] = []
+## The upgrades of this run and their levels, 1 to 5.
+var levels: Dictionary[Upgrades.Id, int] = {}
+var rising_chance := 0.0
 ## Chests that nobody has opened yet.
 var chests: Array[Vector2] = []
 var second_chance := true
@@ -55,6 +57,7 @@ var _rng := RandomNumberGenerator.new()
 var _next_patrol := PATROL_EVERY
 var _choices := 0
 var _owed := 0
+var _will_rise: Dictionary[int, float] = {}
 var _wants := LordState.Doing.NOTHING
 var _done := false
 
@@ -134,6 +137,7 @@ func advance(delta: float) -> void:
 		if lord.health <= 0.0:
 			_second_chance(delta)
 		_raise_alarm(delta)
+		_get_up_alone(delta)
 		_look_for_chests()
 		_look_for_choice()
 	horde.leader = lord.position
@@ -183,41 +187,66 @@ func _look_for_choice() -> void:
 	if _owed == 0 or lord.health <= 0.0:
 		return
 	_owed -= 1
-	var left: Array[Upgrades.Id] = []
-	for id: Upgrades.Id in Upgrades.TEXTS:
-		if not id in taken:
-			left.append(id)
-	while offer.size() < 3 and not left.is_empty():
-		offer.append(left.pop_at(_rng.randi() % left.size()))
+	offer = Upgrades.draw(levels, _rng)
 
 
 func choose(id: Upgrades.Id) -> void:
 	if not id in offer:
 		return
 	offer.clear()
-	taken.append(id)
+	levels[id] = mini(levels.get(id, 0) + 1, Upgrades.LEVELS)
+	_apply(id, levels[id] - 1)
+
+
+## n = the level, from 0.
+func _apply(id: Upgrades.Id, n: int) -> void:
 	match id:
 		Upgrades.Id.BOOM:
-			horde.explosive = true
+			horde.boom_damage = Upgrades.BOOM_DAMAGE[n]
+			horde.boom_reach = Upgrades.BOOM_REACH[n]
 		Upgrades.Id.HEADLESS:
-			horde.loses_heads = true
+			horde.headless_time = Upgrades.HEADLESS_TIME[n]
 		Upgrades.Id.STAFF:
-			lord.strike_reach *= 1.35
-			lord.strike_damage *= 1.5
+			lord.strike_reach = LordState.STRIKE_REACH * Upgrades.STAFF_REACH[n]
+			lord.strike_damage = LordState.STRIKE_DAMAGE * Upgrades.STAFF_DAMAGE[n]
 		Upgrades.Id.ECHO:
-			lord.wave_every = 4.0
-			lord.wave_damage *= 1.5
+			lord.wave_every = Upgrades.ECHO_EVERY[n]
+			lord.wave_damage = LordState.WAVE_DAMAGE * Upgrades.ECHO_DAMAGE[n]
 		Upgrades.Id.GESTURE:
-			lord.raise_reach = 8.5
-			lord.raise_heals *= 2.0
+			lord.raise_reach = Upgrades.GESTURE_REACH[n]
+			lord.raise_heals = LordState.RAISE_HEALS * Upgrades.GESTURE_HEALS[n]
 		Upgrades.Id.COFFEE:
-			horde.hurry_up(1.25)
+			horde.set_haste(Upgrades.COFFEE_SPEED[n])
 		Upgrades.Id.BONES:
-			horde.toughen(1.5)
+			horde.set_tough(Upgrades.BONES_HEALTH[n])
 		Upgrades.Id.LEASH:
-			more_room += 8
+			more_room = Upgrades.LEASH_ROOM[n]
 		Upgrades.Id.SLIPPERS:
-			alarm_grows = 0.55
+			alarm_grows = Upgrades.SLIPPERS_ALARM[n]
+		Upgrades.Id.FROST:
+			people.frost = Upgrades.FROST_DAMAGE[n]
+			people.frost_speed = Upgrades.FROST_SPEED[n]
+			people.frost_freezes = n == Upgrades.LEVELS - 1
+		Upgrades.Id.FEAR:
+			people.fear = Upgrades.FEAR_TIME[n]
+			people.fear_guards = n + 1 >= Upgrades.FEAR_GUARDS
+		Upgrades.Id.RISING:
+			rising_chance = Upgrades.RISING_CHANCE[n]
+
+
+## With the epic upgrade some of the fallen get up by themselves, a moment after they fell, while there is room.
+func _get_up_alone(delta: float) -> void:
+	for i: int in people.just_fallen:
+		if rising_chance > 0.0 and _rng.randf() < rising_chance:
+			_will_rise[i] = 0.9
+	people.just_fallen.clear()
+	for i: int in _will_rise.keys():
+		_will_rise[i] -= delta
+		if _will_rise[i] <= 0.0:
+			_will_rise.erase(i)
+			if people.state[i] == People.State.DEAD and horde.alive_count < limit():
+				_raise_one(i)
+				events.append([&"alone", Vector3(people.x[i], 0.0, people.z[i])])
 
 
 ## Once in a run half of the army falls apart and he stands up again. Without an army he does not.
@@ -336,9 +365,13 @@ func _raise() -> void:
 		if horde.alive_count >= limit():
 			events.append([&"full", lord.position])
 			break
-		horde.raise(Vector3(people.x[i], people.y[i], people.z[i]), people.yaw[i], people.look[i], people.kind[i])
-		people.take_away(i)
+		_raise_one(i)
 		lord.health = minf(lord.health + lord.raise_heals, LordState.HEALTH)
 		up += 1
-	raised += up
 	events.append([&"raise" if up > 0 else &"nothing", lord.position])
+
+
+func _raise_one(i: int) -> void:
+	horde.raise(Vector3(people.x[i], people.y[i], people.z[i]), people.yaw[i], people.look[i], people.kind[i])
+	people.take_away(i)
+	raised += 1

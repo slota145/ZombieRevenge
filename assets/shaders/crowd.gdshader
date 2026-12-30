@@ -2,7 +2,7 @@ shader_type spatial;
 // One body of a crowd: an undead or one of the living. CrowdView writes a body only when it thinks (every Crowd.PERIOD);
 // in between this shader moves it from its old place to the new one and swings its limbs.
 // Mesh: UV.x = bone (0 body, 1 head, 2-3 arms, 4-5 legs), UV.y = colour (CrowdView.Tint), UV2 = height and depth of the joint.
-// COLOR = (kind + look 0..1, gait + 2 when just hit, act + its progress or pose, yaw / TAU + 2 without the head);
+// COLOR = (kind + look 0..1, gait + 2 when just hit, act + its progress or pose, yaw / TAU + 2 without the head, or + 2 * People.Mood);
 // INSTANCE_CUSTOM = (old place - new place, old yaw - new yaw).
 render_mode cull_back, diffuse_lambert, specular_disabled;
 
@@ -54,7 +54,8 @@ float some(float look, float n) {
 void vertex() {
 	float look = fract(COLOR.r);
 	int kind = int(COLOR.r);
-	bool beheaded = COLOR.a > 1.5;
+	bool beheaded = !living && COLOR.a > 1.5;
+	int mood = living ? int(COLOR.a * 0.5) : 0; // 1 cold, 2 frozen, 3 scared
 	bool hunts = living && kind == 2;
 	bool hit = COLOR.g > 1.5;
 	float gait = hit ? COLOR.g - 2.0 : COLOR.g;
@@ -97,7 +98,9 @@ void vertex() {
 		float side = bone == 2 ? 1.0 : -1.0;
 		if (living) {
 			turn = around_x(-side * swing * 0.7);
-			if (act == PANIC) { // both hands up, waving
+			if (mood == 3) { // hands at the mouth, trembling
+				turn = around_z(side * 0.35) * around_x(-2.35 + 0.05 * sin(now * 40.0 + side));
+			} else if (act == PANIC) { // both hands up, waving
 				turn = around_z(side * -0.35 + 0.3 * sin(now * 17.0 + side)) * around_x(-2.7 + 0.35 * sin(now * 14.0 + side * 2.0));
 			} else if (hunts && act == AIM) { // the left hand holds the bow, the right one pulls
 				turn = side > 0.0 ? around_x(-1.5) : around_y(0.5 * done) * around_x(-1.5);
@@ -139,6 +142,7 @@ void vertex() {
 	p.y += abs(cos(beat)) * 0.05 * gait + 0.25 * lying + 0.16 * down;
 	p.z += 0.8 * down; // it falls where it stood
 	p *= hunts ? 1.3 : mix(0.92, 1.1, some(look, 6.0));
+	p.x += (mood == 3 ? 0.025 : mood == 1 ? 0.012 : 0.0) * sin(now * 42.0 + look * 20.0);
 	mat3 yaw = around_y(fract(COLOR.a) * TAU + INSTANCE_CUSTOM.w * back);
 	VERTEX = yaw * p + INSTANCE_CUSTOM.xyz * back;
 	NORMAL = yaw * n;
@@ -153,6 +157,10 @@ void vertex() {
 		paint = fixed_colors[clamp(tint - 9, 0, 12)];
 	}
 	shine = vec3(0.0);
+	if (mood == 1 || mood == 2) {
+		paint = mix(paint, vec3(0.42, 0.75, 1.0), mood == 2 ? 0.8 : 0.4);
+		shine = vec3(0.05, 0.12, 0.2) * (mood == 2 ? 1.5 : 0.5);
+	}
 	if (hit) {
 		shine = vec3(0.75);
 	} else if (act == RISE) {

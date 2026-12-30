@@ -29,10 +29,6 @@ const HUNT := 24.0
 const HURRY := 5.4
 ## A fallen one lies this long before the earth takes him.
 const FALLEN := 3.0
-## How long a body goes on without its head.
-const HEADLESS_TIME := 7.0
-const BOOM_REACH := 2.8
-const BOOM_DAMAGE := 26.0
 
 var piled := 0
 var over := 0
@@ -48,8 +44,10 @@ var foes: Crowd
 # upgrades of this run
 var haste := 1.0
 var tough := 1.0
-var explosive := false
-var loses_heads := false
+## 0 = they do not explode, or do not go on without a head.
+var boom_damage := 0.0
+var boom_reach := 0.0
+var headless_time := 0.0
 ## Explosions since the battle asked last.
 var booms := 0
 
@@ -108,14 +106,16 @@ func raise(at: Vector3, turned: float, its_look: float, its_kind: int) -> int:
 	return i
 
 
-func hurry_up(times: float) -> void:
-	haste *= times
+func set_haste(to: float) -> void:
+	var times := to / haste
+	haste = to
 	for i: int in count:
 		_speed[i] *= times
 
 
-func toughen(times: float) -> void:
-	tough *= times
+func set_tough(to: float) -> void:
+	var times := to / tough
+	tough = to
 	for i: int in count:
 		health[i] *= times
 
@@ -141,9 +141,9 @@ func _fall_apart(i: int) -> void:
 
 
 func hurt(i: int, damage: float, from_x: float, from_z: float, push: float, stun := 1) -> void:
-	if loses_heads and alive[i] and not headless[i] and health[i] <= damage and state[i] != State.RISING:
+	if headless_time > 0.0 and alive[i] and not headless[i] and health[i] <= damage and state[i] != State.RISING:
 		headless[i] = 1
-		_rest[i] = HEADLESS_TIME
+		_rest[i] = headless_time
 		health[i] = HEALTH[kind[i]] * tough + damage
 		events.append([&"pop", Vector3(x[i], y[i] + 1.6, z[i])])
 	super(i, damage, from_x, from_z, push, stun)
@@ -313,12 +313,12 @@ func _die(i: int) -> void:
 	state[i] = State.DEAD
 	_rest[i] = FALLEN
 	events.append([&"bones", Vector3(x[i], y[i] + 0.6, z[i])])
-	if explosive and foes:
+	if boom_damage > 0.0 and foes:
 		booms += 1
 		events.append([&"boom", Vector3(x[i], y[i] + 0.6, z[i])])
 		for j: int in foes.count:
-			if foes.alive[j] and Vector2(foes.x[j] - x[i], foes.z[j] - z[i]).length() < BOOM_REACH:
-				foes.hurt(j, BOOM_DAMAGE, x[i], z[i], 6.0, 3)
+			if foes.alive[j] and Vector2(foes.x[j] - x[i], foes.z[j] - z[i]).length() < boom_reach:
+				foes.hurt(j, boom_damage, x[i], z[i], 6.0, 3)
 
 
 func _storm_on(i: int) -> void:
@@ -357,3 +357,12 @@ func _lie_down(i: int) -> void:
 	else:
 		yaw[i] = _rng.randf_range(-PI, PI)
 	old_yaw[i] = yaw[i]
+
+
+## The middle of all of them, or of the leader when there is nobody.
+func middle() -> Vector3:
+	var sum := Vector3.ZERO
+	for i: int in count:
+		if alive[i]:
+			sum += Vector3(x[i], y[i], z[i])
+	return sum / alive_count if alive_count > 0 else leader

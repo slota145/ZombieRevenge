@@ -13,14 +13,19 @@ const RAISE_TIME := 0.7
 
 enum Doing { NOTHING, STRIKE, WAVE, RAISE }
 
-# upgrades change these
-var strike_reach := 2.4
-var strike_damage := 16.0
-var wave_every := 7.0
-var wave_damage := 14.0
-var raise_reach := 5.0
+const STRIKE_REACH := 2.4
+const STRIKE_DAMAGE := 16.0
+const WAVE_DAMAGE := 14.0
 ## Every raised body gives back some health.
-var raise_heals := 3.0
+const RAISE_HEALS := 3.0
+
+# upgrades change these
+var strike_reach := STRIKE_REACH
+var strike_damage := STRIKE_DAMAGE
+var wave_every := 7.0
+var wave_damage := WAVE_DAMAGE
+var raise_reach := 5.0
+var raise_heals := RAISE_HEALS
 
 var position := Vector3.ZERO
 var yaw := PI

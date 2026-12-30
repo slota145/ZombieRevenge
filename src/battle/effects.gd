@@ -10,6 +10,7 @@ var _next_bits := 0
 var _trail := MeshInstance3D.new()
 var _wave := MeshInstance3D.new()
 var _ring := MeshInstance3D.new()
+var _snow := CPUParticles3D.new()
 var _aim := MeshInstance3D.new()
 var _arrows: Array[Node3D] = []
 var _traps: Array[Node3D] = []
@@ -43,6 +44,21 @@ func _ready() -> void:
 	_reach.mesh = _ring.mesh
 	_reach.material_override = _light(Color(SOUL, 0.3))
 	_reach.scale = Vector3(1, 0.3, 1) * 5.0
+	var flake := BoxMesh.new()
+	flake.size = Vector3.ONE * 0.07
+	flake.material = _light(Color(0.78, 0.92, 1.0, 0.85))
+	_snow.mesh = flake
+	_snow.amount = 90
+	_snow.lifetime = 1.6
+	_snow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_snow.direction = Vector3(1, -0.4, 0.3)
+	_snow.spread = 30.0
+	_snow.gravity = Vector3(0, -0.5, 0)
+	_snow.initial_velocity_min = 0.6
+	_snow.initial_velocity_max = 1.6
+	_snow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_snow.emitting = false
+	add_child(_snow)
 	var line := BoxMesh.new()
 	line.size = Vector3(0.22, 0.04, 1.0)
 	_aim.mesh = line
@@ -129,6 +145,15 @@ func show_lord(lord: LordState, bodies: int) -> void:
 		_trail.rotation.y = lord.yaw + lord.side * lerpf(-0.7, 0.7, t)
 		_trail.scale = Vector3.ONE * lord.strike_reach * lerpf(0.7, 0.92, t)
 		(_trail.material_override as StandardMaterial3D).albedo_color.a = 0.75 * (1.0 - t)
+
+
+## Snow over the horde, when it brings the frost.
+func show_frost(horde: Horde, frost: float) -> void:
+	_snow.emitting = frost > 0.0 and horde.alive_count > 0
+	if _snow.emitting:
+		var wide := 2.0 + 0.62 * sqrt(horde.alive_count)
+		_snow.position = horde.middle() + Vector3(0, 1.6, 0)
+		_snow.emission_box_extents = Vector3(wide, 0.9, wide)
 
 
 ## Arrows, traps, and the line on the ground where the Huntsman aims.

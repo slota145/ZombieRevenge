@@ -12,7 +12,7 @@ var _offer: Array[Upgrades.Id] = []
 var _age := 0.0
 
 
-func _init(offer: Array[Upgrades.Id]) -> void:
+func _init(offer: Array[Upgrades.Id], levels: Dictionary[Upgrades.Id, int]) -> void:
 	_offer = offer.duplicate()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -29,29 +29,56 @@ func _init(offer: Array[Upgrades.Id]) -> void:
 	row.add_theme_constant_override("separation", 20)
 	column.add_child(row)
 	for id: Upgrades.Id in _offer:
-		row.add_child(_card(id))
+		row.add_child(_card(id, levels.get(id, 0)))
 
 
-func _card(id: Upgrades.Id) -> Button:
-	var card := UiStyle.button("", 24, Vector2(300, 250))
-	UiStyle.shine(card)
+## had = the level he has now; the card is for the next one. The colour tells the rarity.
+func _card(id: Upgrades.Id, had: int) -> Button:
+	var color := Upgrades.color(id)
+	var card := UiStyle.button("", 24, Vector2(320, 330))
+	var fill := UiStyle.STONE.lerp(color, 0.13)
+	for state: Array in [["normal", fill, color], ["hover", fill.lightened(0.08), color.lightened(0.3)], ["pressed", fill.darkened(0.3), color], ["disabled", fill.darkened(0.25), color.darkened(0.5)]]:
+		card.add_theme_stylebox_override(state[0], UiStyle.box(state[1], state[2], Vector2(18, 8), 4))
 	card.disabled = true
-	card.add_theme_stylebox_override("disabled", UiStyle.box(Color("#1b2b2b"), UiStyle.EDGE, Vector2(18, 8)))
 	card.pressed.connect(chosen.emit.bind(id))
 	cards.append(card)
 	var inside := VBoxContainer.new()
 	inside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
 	inside.alignment = BoxContainer.ALIGNMENT_CENTER
-	inside.add_theme_constant_override("separation", 14)
+	inside.add_theme_constant_override("separation", 10)
 	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(inside)
-	for text: Array in [[Upgrades.title(id), 28, UiStyle.SOUL], [Upgrades.about(id), 21, UiStyle.BONE]]:
-		var l := UiStyle.label(text[0], text[1], text[2])
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inside.add_child(l)
+	inside.add_child(_line(Upgrades.rarity_name(id) + ("" if had > 0 else "  ·  nowe"), 18, color))
+	inside.add_child(_line(Upgrades.title(id), 29, color.lightened(0.25)))
+	inside.add_child(pips(had + 1, color, had))
+	inside.add_child(_line(Upgrades.about(id), 20, UiStyle.BONE))
+	inside.add_child(_line(Upgrades.numbers(id, had + 1), 21, UiStyle.SOUL))
+	if had > 0:
+		inside.add_child(_line("Teraz: " + Upgrades.numbers(id, had), 17, UiStyle.FADED))
 	return card
+
+
+func _line(text: String, size_of: int, color: Color) -> Label:
+	var l := UiStyle.label(text, size_of, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## Five squares, as many full ones as levels; those above had are brighter: they are new.
+static func pips(level: int, color: Color, had: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 7)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i: int in Upgrades.LEVELS:
+		var square := ColorRect.new()
+		square.custom_minimum_size = Vector2(20, 14)
+		square.color = Color(0, 0, 0, 0.5) if i >= level else color if i < had else UiStyle.SOUL
+		square.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(square)
+	return row
 
 
 func _process(delta: float) -> void:

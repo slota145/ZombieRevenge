@@ -9,6 +9,7 @@ const SOUNDS: Dictionary[StringName, AudioStream] = {
 	&"shot": preload("res://assets/sounds/shot.ogg"), &"trap": preload("res://assets/sounds/trap.ogg"), &"puff": preload("res://assets/sounds/puff.ogg"), &"whistle": preload("res://assets/sounds/whistle.ogg"),
 	&"boom": preload("res://assets/sounds/boom.ogg"), &"pop": preload("res://assets/sounds/pop.ogg"), &"chest": preload("res://assets/sounds/chest.ogg"),
 	&"huntsman": preload("res://assets/sounds/alarm.ogg"), &"patrol": preload("res://assets/sounds/alarm.ogg"), &"kick": preload("res://assets/sounds/hit.ogg"),
+	&"freeze": preload("res://assets/sounds/freeze.ogg"), &"gasp": preload("res://assets/sounds/gasp.ogg"), &"alone": preload("res://assets/sounds/groan.ogg"),
 	&"second": preload("res://assets/sounds/bones.ogg"), &"risen": preload("res://assets/sounds/raise.ogg"),
 }
 const MUSIC := preload("res://assets/sounds/menu_music.ogg")
@@ -202,11 +203,15 @@ func pause() -> void:
 	_controls(false)
 	_pause = MenuPanel.new("Przerwa")
 	_pause.add_text("Zombiaki stoją i udają, że to ich pomysł.", 21, UiStyle.FADED)
-	if not battle.taken.is_empty():
-		var names: Array[String] = []
-		for id: Upgrades.Id in battle.taken:
-			names.append(Upgrades.title(id))
-		_pause.add_text("Ulepszenia: " + ", ".join(names), 21)
+	if not battle.levels.is_empty():
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		grid.add_theme_constant_override("h_separation", 24)
+		for id: Upgrades.Id in battle.levels:
+			grid.add_child(UiStyle.label(Upgrades.title(id), 21, Upgrades.color(id)))
+			grid.add_child(UpgradePanel.pips(battle.levels[id], Upgrades.color(id), battle.levels[id]))
+		_pause.column.add_child(grid)
 	var leave := UiStyle.button("Zakończ run")
 	leave.pressed.connect(go_back)
 	_pause.column.add_child(leave)
@@ -214,6 +219,13 @@ func pause() -> void:
 	UiStyle.shine(_pause.back)
 	_pause.back_pressed.connect(_go_on)
 	_ui.add_child(_pause)
+
+
+func _all_levels() -> int:
+	var out := 0
+	for level: int in battle.levels.values():
+		out += level
+	return out
 
 
 func _go_on() -> void:
@@ -224,7 +236,7 @@ func _go_on() -> void:
 
 func _offer_upgrades() -> void:
 	_controls(false)
-	_upgrades = UpgradePanel.new(battle.offer)
+	_upgrades = UpgradePanel.new(battle.offer, battle.levels)
 	_upgrades.chosen.connect(_choose)
 	_ui.add_child(_upgrades)
 	_sound(&"chest")
@@ -237,7 +249,7 @@ func _choose(id: Upgrades.Id) -> void:
 	_upgrades.queue_free()
 	_upgrades = null
 	_controls(true)
-	_tell("Nowa sztuczka: %s" % Upgrades.title(id))
+	_tell("%s, poziom %d" % [Upgrades.title(id), battle.levels[id]])
 	_effects.ring(battle.lord.position, 4.0)
 
 
@@ -302,6 +314,7 @@ func _show_lord(delta: float) -> void:
 	var down := l.health <= 0.0 and (battle.rising <= 0.0 or battle.rising > 0.6)
 	_lord.show_fall(clampf(_lord.fallen + delta * (1.3 if down else -2.0), 0.0, 1.0))
 	_effects.show_huntsman(battle.huntsman)
+	_effects.show_frost(battle.horde, battle.people.frost)
 	_alarm.value = battle.alarm
 	_boss.visible = battle.huntsman.awake
 	_boss_health.value = battle.huntsman.health()
@@ -358,6 +371,11 @@ func _show_events() -> void:
 			&"pop":
 				_effects.bits(at, MenuFigures.SOUL, 6, 4.0)
 				_effects.head(at)
+			&"freeze":
+				_effects.bits(at, Color("#a8dcff"), 12, 3.0)
+			&"alone":
+				_effects.ring(at, 1.6)
+				_effects.bits(at, MenuFigures.SOUL, 6, 3.0)
 			&"trap", &"kick":
 				_effects.bits(at, Color("#d5dade"), 8, 3.5)
 			&"puff":
@@ -436,7 +454,7 @@ func _show_end() -> void:
 	var won := battle.won()
 	end = MenuPanel.new("Las jest Twój!" if won else "Kupka kości")
 	end.add_text("Łowczy upolowany. Zombiaki kłócą się o jego kapelusz." if won else "Kości do kości, korona na głowę i jeszcze raz.", 21, UiStyle.FADED)
-	end.add_text("Czas: %d:%02d\nNajwiększa armia: %d\nWskrzeszeni: %d\nPokonani: %d\nUlepszenia: %d" % [int(battle.seconds) / 60, int(battle.seconds) % 60, battle.most, battle.raised, battle.people.fallen, battle.taken.size()], 23)
+	end.add_text("Czas: %d:%02d\nNajwiększa armia: %d\nWskrzeszeni: %d\nPokonani: %d\nPoziomy ulepszeń: %d" % [int(battle.seconds) / 60, int(battle.seconds) % 60, battle.most, battle.raised, battle.people.fallen, _all_levels()], 23)
 	var again := UiStyle.button("Jeszcze raz")
 	UiStyle.shine(again)
 	again.pressed.connect(get_tree().reload_current_scene)

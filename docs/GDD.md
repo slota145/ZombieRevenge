@@ -111,21 +111,26 @@ strzały naraz.
 
 ### W trakcie runu (znikają po nim)
 
-**[P]** Wybierasz 1 z 3, a wybór zmienia styl gry:
+Wybierasz 1 z 3. Wybór jest po 3, 8, 14, 21, 29, 38, 48 i 60 pokonanych oraz ze skrzyń, a bitwa wtedy czeka.
 
-- **Wybuchowe zombiaki:** padają z hukiem.
-- **Kości z odzysku:** trzy poległe szkielety składają się w kolosa (później, razem ze szkieletami).
-- **Zgubiona głowa:** zombiak walczy dalej, tylko nie wie gdzie.
+- **5 poziomów:** pierwszy słaby, piąty bardzo mocny. Jedna z trzech kart zawsze ulepsza coś, co już masz, więc w jednym
+  runie da się dojść do szczytu z jedną lub dwiema rzeczami.
+- **Rzadkość:** każde ulepszenie ma stały kolor. Rzadsze trafia się rzadziej, ale mocniej zmienia grę.
+- Liczby wszystkich poziomów są w `src/battle/upgrades.gd`.
 
-- W P3 są też: Dłuższy kostur, Echo dusz, Szeroki gest, Grobowe espresso, Grube kości, Większe stado i Filcowe kapcie.
-- Wybór jest po 3, 8, 14, 21, 29, 38, 48 i 60 pokonanych oraz ze skrzyń. Bitwa wtedy czeka.
+| Rzadkość | Ulepszenia |
+|---|---|
+| Zwykłe (białe) | Grube kości, Dłuższy kostur, Większe stado, Filcowe kapcie, Szeroki gest |
+| Rzadkie (niebieskie) | Grobowe espresso, Echo dusz, Wybuchowe zombiaki, Grobowy mróz, Paraliż ze strachu |
+| Epickie (fioletowe) | Zgubiona głowa, Sami wstają |
 
-**Pomysły autora po P3 (jeszcze niezrobione):**
-- Wybór zostaje tak częsty jak teraz, ale ulepszenia mają 5 poziomów: pierwszy słabszy niż obecnie, piąty dużo mocniejszy.
-- Rzadkość ulepszeń, każda w innym kolorze.
-- Mróz: obrażenia dla wrogów blisko hordy.
-- Pokonani sami wstają jako zombiaki (rzadkie). To wyjątek od zasady, że trupy same nie wstają.
-- Wrogowie nie uciekają.
+- **Grobowy mróz** (pomysł autora): ludzie blisko hordy tracą zdrowie i zwalniają, na piątym poziomie zamarzają na kość.
+  Obrażenia nie zależą od liczby zombiaków.
+- **Sami wstają** (pomysł autora): pokonany ma szansę 10–60% wstać sam, w ramach limitu armii. To jedyny wyjątek od zasady,
+  że trupy same nie wstają.
+- **Paraliż ze strachu** (z pomysłu autora „wrogowie nie uciekają"): ludzie na widok hordy zamierają i nie krzyczą, od
+  trzeciego poziomu także strażnicy. Łowczy się nie boi.
+- **[P]** Później, razem ze szkieletami: Kości z odzysku, trzy poległe szkielety składają się w kolosa.
 
 ### W krypcie (na stałe, za dusze)
 
@@ -170,7 +175,7 @@ podbicia `BASE_LEVEL`; pilnuje tego CI.
 | **P0. Szkielet** ✅ | projekt, menu główne, aktualizacje, wersje na PC i Androida | gra na telefonie aktualizuje się z menu |
 | **P1. Test hordy** ✅ | plac z murem, tłum i kupa trupów, licznik płynności | wiemy, ilu nieumarłych uciągnie telefon autora |
 | **P2. Walka** ✅ | władca, ciosy, jeden czar, ludzie, wskrzeszanie świeżych trupów, rozkazy | pierwsze 20 zombiaków bawi |
-| **P3. Mały run** (zrobiony, autor sprawdza) | las z kawałkiem farmy, alarm, około 6 ulepszeń, Łowczy, druga szansa | da się wygrać i przegrać |
+| **P3. Mały run** ✅ | las z kawałkiem farmy, alarm, około 6 ulepszeń, Łowczy, druga szansa | da się wygrać i przegrać |
 | **P4. Mała krypta** | dusze, Stare Kości, atak i obrona | po przegranej chce się kliknąć „jeszcze raz" |
 
 P0 jest pierwszy, bo dzięki niemu każdy następny etap trafia na telefon jednym przyciskiem.

@@ -31,6 +31,13 @@ func _run() -> void:
 	await create_timer(0.8).timeout
 	_save(out, "run_upgrades")
 	scene._upgrades.chosen.emit(b.offer[0])
+	# cards of all three colours, some with levels
+	b.levels = {Upgrades.Id.BONES: 2, Upgrades.Id.FROST: 4, Upgrades.Id.RISING: 1} as Dictionary[Upgrades.Id, int]
+	await _frames(2)
+	b.offer.assign([Upgrades.Id.BONES, Upgrades.Id.FROST, Upgrades.Id.HEADLESS])
+	await create_timer(0.8).timeout
+	_save(out, "run_colours")
+	scene._upgrades.chosen.emit(Upgrades.Id.FROST)
 	# the farm
 	_go(Vector2(0, 2))
 	_skip(5.0)
@@ -55,7 +62,18 @@ func _run() -> void:
 			break
 	await _look(0.0, 13.0)
 	_save(out, "run_arrow")
-	b.horde.loses_heads = true
+	# frost and fear among the peasants of the farm
+	b.people.fear = 3.0
+	b.people.fear_guards = true
+	for i: int in b.people.count:
+		if b.people.alive[i] and i != b.huntsman.me and absf(b.people.z[i]) < 15.0:
+			_go(Vector2(b.people.x[i], b.people.z[i] + 5.0))
+			break
+	_skip(4.0)
+	await _look(0.0, 13.0)
+	await create_timer(1.0).timeout
+	_save(out, "run_frost")
+	b.horde.headless_time = 7.0
 	for i: int in b.horde.count:
 		if i % 2:
 			b.horde.hurt(i, 200.0, 0.0, 0.0, 0.0)

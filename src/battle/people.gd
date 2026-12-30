@@ -5,6 +5,8 @@ extends Crowd
 ## later, called by the alarm, and never stop looking for the lord. The Huntsman has a head of his own.
 
 enum State { CALM, FLEE, FIGHT, DEAD, GONE }
+## How somebody looks because of the horde; the shader knows the same numbers.
+enum Mood { NONE, COLD, FROZEN, SCARED }
 enum Kind { PEASANT, GUARD, HUNTSMAN }
 
 const HEALTH: Array[float] = [30.0, 70.0, Huntsman.HEALTH]
@@ -18,12 +20,30 @@ const HEARS := 15.0
 ## A guard does not chase farther from his home than this.
 const POST := 22.0
 
+## So close to somebody of the horde it is cold, and so close it is terrible.
+const COLD_REACH := 3.0
+const FEAR_REACH := 9.0
+## Nobody is paralysed twice within this time.
+const FEAR_AGAIN := 9.0
+## Seconds in the cold until somebody freezes, and how long he stays so.
+const FREEZES_AFTER := 2.5
+const FROZEN_FOR := 1.5
+
 var horde: Horde
 var lord: LordState
 var fallen := 0
 var huntsman: Huntsman
 ## What was loud since the battle asked last.
 var noise := 0.0
+## Who fell since the battle asked last.
+var just_fallen := PackedInt32Array()
+var mood := PackedByteArray()
+# upgrades of this run; 0 = not there
+var frost := 0.0
+var frost_speed := 1.0
+var frost_freezes := false
+var fear := 0.0
+var fear_guards := false
 
 var _home_x := PackedFloat32Array()
 var _home_z := PackedFloat32Array()
@@ -32,14 +52,21 @@ var _goal_z := PackedFloat32Array()
 ## Seconds left of running away or of looking for the enemy.
 var _fear := PackedFloat32Array()
 var _patrols := PackedByteArray()
+## Seconds without moving, seconds in the cold, seconds until he can be scared again.
+var _frozen := PackedByteArray()
+var _still := PackedFloat32Array()
+var _cold := PackedFloat32Array()
+var _brave := PackedFloat32Array()
 var _breath := PackedFloat32Array()
 
 
 func settle(at: Vector2, who: Kind, on_patrol := false) -> int:
 	var i := add(Vector3(at.x, 0, at.y), _rng.randf_range(-PI, PI), _rng.randf(), who, HEALTH[who])
-	for a: PackedFloat32Array in [_home_x, _home_z, _goal_x, _goal_z, _fear, _breath]:
+	for a: PackedFloat32Array in [_home_x, _home_z, _goal_x, _goal_z, _fear, _breath, _still, _cold, _brave]:
 		a.resize(count)
 	_patrols.resize(count)
+	mood.resize(count)
+	_frozen.resize(count)
 	_patrols[i] = int(on_patrol)
 	_home_x[i] = at.x
 	_home_z[i] = at.y
@@ -86,7 +113,15 @@ func _think(i: int) -> void:
 	_begin(i)
 	if state[i] == State.GONE:
 		return
+	if state[i] != State.DEAD and (frost > 0.0 or fear > 0.0):
+		_feel_the_horde(i)
 	if _stunned(i) or state[i] == State.DEAD:
+		return
+	if _still[i] > 0.0:
+		_still[i] -= PERIOD
+		gait[i] *= 0.4
+		if act[i] == Act.PANIC:
+			act[i] = Act.NONE
 		return
 	if kind[i] == Kind.HUNTSMAN:
 		huntsman.think()
@@ -94,6 +129,41 @@ func _think(i: int) -> void:
 		_peasant(i)
 	else:
 		_guard(i)
+
+
+## Cold and fear, both from upgrades.
+func _feel_the_horde(i: int) -> void:
+	mood[i] = Mood.NONE
+	_brave[i] -= PERIOD
+	var near := horde.nearest(x[i], z[i], FEAR_REACH if fear > 0.0 else COLD_REACH)
+	if near >= 0 and frost > 0.0 and Vector2(horde.x[near] - x[i], horde.z[near] - z[i]).length() < COLD_REACH:
+		mood[i] = Mood.COLD
+		health[i] -= frost * PERIOD
+		if health[i] <= 0.0:
+			hurt(i, 1.0, horde.x[near], horde.z[near], 0.5, 0)
+			return
+		_cold[i] += PERIOD
+		if frost_freezes and _cold[i] > FREEZES_AFTER and kind[i] != Kind.HUNTSMAN:
+			_cold[i] = 0.0
+			_still[i] = FROZEN_FOR
+			_frozen[i] = 1
+			_wind[i] = 0
+			events.append([&"freeze", Vector3(x[i], 1.0, z[i])])
+	else:
+		_cold[i] = maxf(_cold[i] - PERIOD, 0.0)
+	if near >= 0 and fear > 0.0 and _brave[i] <= 0.0 and _still[i] <= 0.0 and (kind[i] == Kind.PEASANT or (fear_guards and kind[i] == Kind.GUARD)):
+		_brave[i] = FEAR_AGAIN
+		_still[i] = fear if kind[i] == Kind.PEASANT else fear * 0.5
+		_frozen[i] = 0
+		_wind[i] = 0
+		yaw[i] = atan2(horde.x[near] - x[i], horde.z[near] - z[i])
+		events.append([&"gasp", Vector3(x[i], 1.6, z[i])])
+	if _still[i] > 0.0:
+		mood[i] = Mood.FROZEN if _frozen[i] else Mood.SCARED
+
+
+func _walk(i: int, tx: float, tz: float, stop: float, speed: float, stubborn := false) -> bool:
+	return super(i, tx, tz, stop, speed * frost_speed if mood[i] == Mood.COLD else speed, stubborn)
 
 
 func _peasant(i: int) -> void:
@@ -229,4 +299,6 @@ func _land(i: int) -> void:
 func _die(i: int) -> void:
 	state[i] = State.DEAD
 	fallen += 1
+	mood[i] = Mood.NONE
+	just_fallen.append(i)
 	events.append([&"fall", Vector3(x[i], 0.5, z[i])])

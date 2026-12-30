@@ -14,6 +14,8 @@ var _bodies := PackedInt32Array()
 func run() -> void:
 	_parts()
 	_run_parts()
+	_new_upgrades()
+	_draws()
 	_the_huntsman()
 	_worlds()
 	_around_a_house()
@@ -36,7 +38,7 @@ func run() -> void:
 
 
 func _story(b: Battle) -> String:
-	return "%.0f s, health %.0f, alarm %.0f, Huntsman %.0f%%, second chance %s, upgrades %d, army %d (most %d), raised %d, the living left %d" % [b.seconds, b.lord.health, b.alarm, b.huntsman.health() * 100.0, "left" if b.second_chance else "used", b.taken.size(), b.horde.alive_count, b.most, b.raised, b.people.alive_count]
+	return "%.0f s, health %.0f, alarm %.0f, Huntsman %.0f%%, second chance %s, upgrades %d (%s), army %d (most %d), raised %d, the living left %d" % [b.seconds, b.lord.health, b.alarm, b.huntsman.health() * 100.0, "left" if b.second_chance else "used", _sum(b.levels), _names(b.levels), b.horde.alive_count, b.most, b.raised, b.people.alive_count]
 
 
 func _parts() -> void:
@@ -198,23 +200,21 @@ func _run_parts() -> void:
 	b.offer[0] = Upgrades.Id.LEASH
 	var limit := b.limit()
 	b.choose(Upgrades.Id.LEASH)
-	check(b.limit() == limit + 8 and b.offer.is_empty(), "the chosen one works")
+	check(b.limit() == limit + Upgrades.LEASH_ROOM[0] and b.offer.is_empty(), "the chosen one works")
 	b.lord.position = Vector3(b.chests[0].x, 0, b.chests[0].y)
 	b.advance(STEP)
-	check(b.offer.size() == 3 and not Upgrades.Id.LEASH in b.offer, "a chest gives another choice, never the same again")
+	check(b.offer.size() == 3 and b.offer[0] == Upgrades.Id.LEASH, "a chest gives another choice, with the next level of what he has")
 	b.choose(b.offer[0])
-	for id: Upgrades.Id in Upgrades.TEXTS:
-		if not id in b.taken:
-			b.offer.append(id)
-			b.choose(id)
-	check(b.taken.size() == Upgrades.TEXTS.size() and b.lord.raise_reach > 8.0 and b.horde.explosive, "all upgrades can be taken")
+	check(b.limit() == limit + Upgrades.LEASH_ROOM[1], "the second level is stronger")
+	_all_levels(b, [Upgrades.Id.FROST, Upgrades.Id.FEAR, Upgrades.Id.RISING])
+	check(b.lord.raise_reach == Upgrades.GESTURE_REACH[4] and is_equal_approx(b.horde.tough, Upgrades.BONES_HEALTH[4]), "all can be taken to the top")
 	# somebody without a head goes on, then explodes
 	var one := b.horde.raise(b.lord.position + Vector3(1, 0, 0), 0.0, 0.5, Horde.Kind.PEASANT)
 	b.lord.safe = 1000.0
 	_wait(b, 2.0)
 	b.horde.hurt(one, 500.0, 0.0, 0.0, 0.0)
 	check(b.horde.alive[one] == 1 and b.horde.headless[one] == 1, "without a head it fights on")
-	_wait(b, Horde.HEADLESS_TIME + 1.0)
+	_wait(b, Upgrades.HEADLESS_TIME[4] + 1.0)
 	check(b.horde.alive[one] == 0, "but not for ever")
 	b.close()
 
@@ -236,6 +236,120 @@ func _run_parts() -> void:
 	d.advance(STEP)
 	check(d.lost(), "but only once")
 	d.close()
+
+
+func _sum(levels: Dictionary[Upgrades.Id, int]) -> int:
+	var out := 0
+	for level: int in levels.values():
+		out += level
+	return out
+
+
+func _names(levels: Dictionary[Upgrades.Id, int]) -> String:
+	var out: Array[String] = []
+	for id: Upgrades.Id in levels:
+		out.append("%s %d" % [Upgrades.Id.find_key(id), levels[id]])
+	return ", ".join(out)
+
+
+func _all_levels(b: Battle, without: Array[Upgrades.Id]) -> void:
+	for id: Upgrades.Id in Upgrades.TEXTS:
+		if not id in without:
+			_take(b, id, Upgrades.LEVELS)
+
+
+func _take(b: Battle, id: Upgrades.Id, level: int) -> void:
+	while b.levels.get(id, 0) < level:
+		b.offer.assign([id])
+		b.choose(id)
+
+
+## Frost, fear, and the fallen who get up alone.
+func _new_upgrades() -> void:
+	for many: int in [1, 9]:
+		var b := Battle.new()
+		b._choices = Upgrades.STEPS.size()
+		_take(b, Upgrades.Id.FROST, 3)
+		var at := Vector3(b.people.x[0], 0, b.people.z[0])
+		b.people.health[0] = 1000.0
+		b.people._speed[0] = 0.0
+		for i: int in many:
+			var z := b.horde.raise(at + Vector3(1.4 + i * 0.05, 0, i * 0.2 - 0.5), 0.0, 0.5, Horde.Kind.PEASANT)
+			b.horde._stun[z] = 1000
+			b.horde.state[z] = Horde.State.PILED
+		_wait(b, 2.0)
+		var lost := 1000.0 - b.people.health[0]
+		check(absf(lost - Upgrades.FROST_DAMAGE[2] * 2.0) < 1.5 and b.people.mood[0] == People.Mood.COLD, "frost next to %d zombies: %.1f health in 2 s" % [many, lost])
+		if many == 9:
+			_take(b, Upgrades.Id.FROST, 5)
+			var frozen := false
+			for i: int in 60:
+				_wait(b, 0.1)
+				frozen = frozen or b.people.mood[0] == People.Mood.FROZEN
+			check(frozen, "at the top level people freeze")
+		b.close()
+
+	var f := Battle.new()
+	_take(f, Upgrades.Id.FEAR, 1)
+	f.horde.raise(Vector3(f.people.x[0] + 5.0, 0, f.people.z[0]), 0.0, 0.5, Horde.Kind.PEASANT)
+	_wait(f, 0.5)
+	check(f.people.mood[0] == People.Mood.SCARED and f.people.state[0] == People.State.CALM and f.alarm < 0.5, "who is scared stands still and does not scream")
+	_wait(f, 1.5)
+	check(f.people.state[0] == People.State.FLEE, "and then runs")
+	f.close()
+
+	var r := Battle.new()
+	r._choices = Upgrades.STEPS.size()
+	r.horde.hurt(r.horde.raise(r.lord.position, 0.0, 0.5, Horde.Kind.PEASANT), 1e6, 0.0, 0.0, 0.0)
+	r.more_room = 100
+	_take(r, Upgrades.Id.RISING, 5)
+	for i: int in r.people.count:
+		if i != r.huntsman.me:
+			r.people.hurt(i, 1e6, 0.0, 0.0, 0.0)
+	_wait(r, 1.5)
+	var share := float(r.raised) / (r.people.count - 1)
+	check(share > 0.4 and share < 0.8, "%.0f%% of the fallen get up alone" % (share * 100.0))
+	r.close()
+	var full := Battle.new()
+	full._choices = Upgrades.STEPS.size()
+	_take(full, Upgrades.Id.RISING, 5)
+	for i: int in full.people.count:
+		if i != full.huntsman.me:
+			full.people.hurt(i, 1e6, 0.0, 0.0, 0.0)
+	_wait(full, 3.0)
+	check(full.horde.alive_count <= full.limit(), "but never more than the limit (%d of %d)" % [full.horde.alive_count, full.limit()])
+	full.close()
+
+
+## A thousand runs of eleven choices: always different cards, the rare ones come less often, the top can be reached.
+func _draws() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	var seen: Array[int] = [0, 0, 0]
+	var good := true
+	var topped := 0
+	for run_number: int in 1000:
+		var levels: Dictionary[Upgrades.Id, int] = {}
+		for n: int in 11:
+			var cards := Upgrades.draw(levels, rng)
+			good = good and cards.size() == 3 and cards[0] != cards[1] and cards[1] != cards[2] and cards[0] != cards[2]
+			good = good and (n == 0 or levels.get(cards[0], 0) > 0 or levels.values().min() == Upgrades.LEVELS)
+			for id: Upgrades.Id in cards.slice(0 if n == 0 else 1):
+				seen[Upgrades.RARITIES[id]] += 1
+			# goes on with the best he has
+			var best := cards[0]
+			for id: Upgrades.Id in cards:
+				if levels.get(id, 0) > levels.get(best, 0):
+					best = id
+			levels[best] = levels.get(best, 0) + 1
+		topped += int(levels.values().max() == Upgrades.LEVELS)
+	check(good, "always three different cards, one of them for something he has")
+	check(seen[0] > seen[1] and seen[1] > seen[2] * 2, "the rarer, the less often: %s" % [seen])
+	check(topped > 900, "who wants it gets something to the top (%d of 1000 runs)" % topped)
+	for id: Upgrades.Id in Upgrades.TEXTS:
+		for level: int in range(1, Upgrades.LEVELS + 1):
+			good = good and Upgrades.numbers(id, level).length() > 4 and (level == 1 or Upgrades.numbers(id, level) != Upgrades.numbers(id, level - 1))
+	check(good, "every level says what it gives")
 
 
 func _the_huntsman() -> void:

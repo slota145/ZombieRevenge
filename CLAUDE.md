@@ -35,6 +35,8 @@
 - Władca wstaje raz na run; bez armii nie wstanie.
 - Ulepszenia ataku i obrony mają kilka poziomów i górny limit.
 - Trupy wskrzesza przycisk, wszystkie w kręgu wokół władcy; same nie wstają. Pierwszy czar: fala dusz (odrzuca i rani).
+- Ulepszenia w runie: częsty wybór 1 z 3, każde ma 5 poziomów (pierwszy słaby, piąty bardzo mocny) i stałą rzadkość z
+  kolorem. Wyjątek od „same nie wstają": epickie ulepszenie „Sami wstają".
 - Kamerę można obracać.
 - Horda ma się trzymać razem, nie rozbiegać (uwaga autora po P2; pilnuje tego `tests/test_battle.gd`).
 - Menu główne i system aktualizacji jak w NewHaven są w grze od prototypu.
@@ -70,6 +72,6 @@
 ## Stan
 
 P0 i P1 zrobione. Telefon autora (Galaxy S25 Ultra) ciągnie 1500 zombiaków w 119 kl./s z cieniami; słabszych telefonów nie
-sprawdziliśmy. P2 (walka) autorowi się podoba, horda trzyma się razem. P3 (mały run) jest w grze i czeka
-na ocenę autora: trudność, Łowczy, ulepszenia, tempo alarmu. Test hordy jest w ustawieniach. Następny etap: P4, mała
-krypta. Zacznij go, gdy autor da znać.
+sprawdziliśmy. P2 (walka) autorowi się podoba, horda trzyma się razem. P3 (mały run) też („run fajny"),
+po nim doszły poziomy i rzadkość ulepszeń, mróz, strach i samowskrzeszanie; czekają na ocenę autora. Test hordy jest w
+ustawieniach. Następny etap: P4, mała krypta. Zacznij go, gdy autor da znać.
