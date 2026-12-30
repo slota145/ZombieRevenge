@@ -140,7 +140,7 @@ podbicia `BASE_LEVEL`; pilnuje tego CI.
 
 | Etap | Co powstaje | Kiedy gotowe |
 |---|---|---|
-| **P0. Szkielet** | projekt, menu główne, aktualizacje, wersje na PC i Androida | gra na telefonie aktualizuje się z menu |
+| **P0. Szkielet** ✅ | projekt, menu główne, aktualizacje, wersje na PC i Androida | gra na telefonie aktualizuje się z menu |
 | **P1. Test hordy** | plac z murem, tłum i kupa trupów, licznik płynności | wiemy, ilu nieumarłych uciągnie telefon autora |
 | **P2. Walka** | władca, ciosy, jeden czar, ludzie, wskrzeszanie świeżych trupów, rozkazy | pierwsze 20 zombiaków bawi |
 | **P3. Mały run** | las z kawałkiem farmy, alarm, około 6 ulepszeń, Łowczy, druga szansa | da się wygrać i przegrać |

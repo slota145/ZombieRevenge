@@ -29,7 +29,6 @@
 - Na drodze stoją naprawdę silni przeciwnicy, żeby bez ulepszeń nie było za łatwo.
 - Krypta ma też proste ulepszenia: atak i obrona wskrzeszanych trupów.
 - Trupy potrafią ułożyć się w wielką kupę i wejść po sobie np. na mury (jak w World War Z).
-
 - Limit wielkości armii, który rośnie w trakcie runu.
 - Władca wstaje raz na run; bez armii nie wstanie.
 - Ulepszenia ataku i obrony mają kilka poziomów i górny limit.
@@ -44,6 +43,17 @@
 
 - Autor dał **ogólną zgodę na scalanie do `main` bez pytania**.
 
+- Push na `main` publikuje wersję dla graczy (wydanie `nightly`), więc trafia tam tylko kod z zielonymi testami.
+
+## Zasady w kodzie
+
+- Kod i commity po angielsku, dokumenty i teksty w grze po polsku. Statyczne typowanie wszędzie (brak typu to błąd).
+- Przed commitem `tests/run_tests.sh`; przy zmianach wyglądu obejrzyj `tools/screenshot.sh`, także w rozmiarze telefonu 1600x720.
+- Pliki `*.uid` i `*.import` commitujemy, `.godot/` i `build/` nie.
+- Zmiana `project.godot`, `export_presets.cfg`, `src/core/updater.gd` albo wersji Godota wymaga podbicia `BASE_LEVEL`
+  w `src/core/updater.gd` i pełnego pobrania gry. Dlatego ustawienia robimy w miarę możliwości w kodzie (np. szyny dźwięku).
+- Repo jest publiczne: bez danych prywatnych i materiałów z cudzych gier.
+
 ## Stan
 
-Projekt gry spisany, kodu jeszcze nie ma. **Nie zaczynaj robić gry, dopóki autor nie da znać.**
+P0 (menu główne, aktualizacje, wersje na PC i Androida) zrobione. Następny etap: P1, test hordy. Zacznij go, gdy autor da znać.
