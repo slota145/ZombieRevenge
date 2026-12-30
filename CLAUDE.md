@@ -23,14 +23,21 @@
 - Świat do zwiedzania podzielony na różne strefy o rosnącej trudności, na końcu stolica. Przykład autora:
   las, farmy, miasta, zamki, stolica (konkretne strefy do wymyślenia).
 - Zbyszek: weteran, który przechodzi do następnego runu; odblokowuje go ulepszenie krypty.
+- Poziom alarmu ludzi, który rośnie z czasem i hałasem.
+- Skróty: po pokonaniu bossa można zaczynać run od dalszej strefy, ale z mniejszą liczbą ulepszeń.
+- Gdy władca padnie, może wstać kosztem części armii.
+- Na drodze stoją naprawdę silni przeciwnicy, żeby bez ulepszeń nie było za łatwo.
+- Krypta ma też proste ulepszenia: atak i obrona wskrzeszanych trupów.
+- Trupy potrafią ułożyć się w wielką kupę i wejść po sobie np. na mury (jak w World War Z).
 
 ## Rozważamy (propozycje Claude, jeszcze nieustalone)
 
 - Limit wielkości armii.
 - Układ strefy losowany z ręcznie zrobionych kawałków.
-- Poziom alarmu ludzi, który rośnie z czasem i hałasem.
-- Skróty: droga do dalszej strefy odblokowana na stałe po pokonaniu bossa.
 - Zapis w trakcie runu.
+- Władca wstaje raz na run; bez armii nie wstanie.
+- Ulepszenia ataku i obrony mają kilka poziomów i górny limit.
+- Kupa trupów: wyższy mur wymaga większej armii, ludzie mogą ją rozwalić (np. ogniem).
 
 ## Stan
 
